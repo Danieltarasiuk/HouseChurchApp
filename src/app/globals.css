@@ -1,25 +1,56 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+/* Tailwind reads the theme from the CSS variables below (and so from the
+   church's brand colors the root layout sets), e.g. bg-accent, text-on-accent. */
+@theme inline {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-light: var(--border-light);
+  --color-brand-primary: var(--brand-primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-text-inverse: var(--text-inverse);
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+}
+
 :root {
   --bg: #F7F8FA;
   --surface: #FFFFFF;
   --surface-hover: #F2F3F5;
   --border: #E8EAED;
   --border-light: #F0F1F3;
+  /* Brand: the Good Servant default. The root layout overrides these from
+     the church's colors (src/lib/brandTheme.ts derives every one of them). */
+  --brand-primary: #0B1D3A;
+  --on-primary: #FFFFFF;
   --sidebar-bg: #0B1D3A;
-  --sidebar-hover: rgba(255, 255, 255, 0.06);
-  --sidebar-active-bg: rgba(91, 209, 132, 0.12);
-  --sidebar-text: rgba(255, 255, 255, 0.55);
-  --sidebar-text-active: #5BD184;
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-active-bg: rgba(51, 153, 95, 0.14);
+  --sidebar-text: #9DA5B0;
+  --sidebar-text-muted: #798393;
+  --sidebar-text-strong: #FFFFFF;
+  --sidebar-text-active: #33995F;
   --text-primary: #0B1D3A;
   --text-secondary: #5F6B7A;
   --text-tertiary: #8E99A4;
   --text-inverse: #FFFFFF;
-  --accent: #00C853;
-  --accent-hover: #00B84A;
-  --accent-soft: rgba(0, 200, 83, 0.08);
-  --accent-soft-text: #00913C;
+  --accent: #007F37;
+  --accent-hover: #007030;
+  --accent-soft: rgba(0, 127, 55, 0.08);
+  --accent-soft-text: #007F37;
+  --accent-text: #007F37;
+  --on-accent: #FFFFFF;
   --positive: #00C853;
   --positive-bg: #E8F9EF;
   --warning: #FF9800;
@@ -70,13 +101,13 @@ body {
 
 .sidebar-header {
   padding: 28px 24px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--sidebar-border);
 }
 
 .sidebar-header h1 {
   font-size: 22px;
   font-weight: 700;
-  color: var(--text-inverse);
+  color: var(--sidebar-text-strong);
   letter-spacing: -0.3px;
 }
 
@@ -114,14 +145,14 @@ body {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: rgba(255, 255, 255, 0.38);
+  color: var(--sidebar-text-muted);
 }
 
 /* Account: the user's name at the bottom; its menu opens upward. */
 .sidebar-footer {
   flex-shrink: 0;
   padding: 10px 12px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--sidebar-border);
 }
 
 .account {
@@ -140,7 +171,7 @@ body {
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  color: var(--text-inverse);
+  color: var(--sidebar-text-strong);
 }
 
 .account-trigger:hover,
@@ -164,13 +195,13 @@ body {
   height: 34px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), #38E878);
+  background: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   font-weight: 700;
-  color: white;
+  color: var(--on-accent);
 }
 
 .user-details {
@@ -189,7 +220,7 @@ body {
 .user-details strong {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-inverse);
+  color: var(--sidebar-text-strong);
 }
 
 .user-details span {
@@ -284,7 +315,7 @@ body {
 
 .lang-btn.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .lang-btn:hover:not(.active) {
@@ -325,7 +356,7 @@ body {
 
 .nav-item:hover {
   background: var(--sidebar-hover);
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--sidebar-text-strong);
 }
 
 .nav-item.active {
@@ -619,7 +650,7 @@ tr:hover td {
 
 .btn-primary {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
@@ -645,7 +676,7 @@ tr:hover td {
 .mobile-menu-btn {
   background: none;
   border: none;
-  color: var(--text-inverse);
+  color: var(--sidebar-text-strong);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -655,7 +686,7 @@ tr:hover td {
 .mobile-header-title {
   font-size: 16px;
   font-weight: 700;
-  color: var(--text-inverse);
+  color: var(--sidebar-text-strong);
 }
 
 .mobile-close-btn {
@@ -753,7 +784,7 @@ tr:hover td {
 /* Discipleship Module CSS */
 .disc-week-tabs { display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
 .disc-week-tab { padding: 8px 16px; border-radius: var(--radius-full); font-size: 13px; font-weight: 600; border: 1.5px solid var(--border); cursor: pointer; font-family: inherit; transition: all 0.15s; background: var(--surface); color: var(--text-secondary); white-space: nowrap; }
-.disc-week-tab.active { background: var(--accent); color: white !important; border-color: var(--accent); }
+.disc-week-tab.active { background: var(--accent); color: var(--on-accent) !important; border-color: var(--accent); }
 .disc-week-tab:hover:not(.active) { border-color: var(--accent); color: var(--accent-soft-text); }
 .disc-day-bar { display: flex; gap: 0; background: var(--bg); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 24px; }
 .disc-day-btn { flex: 1; padding: 10px 0; text-align: center; border-radius: 6px; font-size: 13px; font-weight: 700; border: none; cursor: pointer; font-family: inherit; transition: all 0.15s; background: transparent; color: var(--text-tertiary); position: relative; }
@@ -775,7 +806,7 @@ tr:hover td {
 .disc-passage-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .disc-passage-title { font-size: 16px; font-weight: 700; color: var(--text-primary); }
 .disc-passage-ref { font-size: 13px; font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); padding: 4px 12px; border-radius: var(--radius-full); cursor: pointer; transition: all 0.15s; border: none; font-family: inherit; }
-.disc-passage-ref:hover { background: var(--accent); color: white; box-shadow: var(--shadow-sm); }
+.disc-passage-ref:hover { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-sm); }
 .disc-passage-ref.know { color: #1565C0; background: var(--info-bg); }
 .disc-passage-ref.know:hover { background: #2979FF; color: white; }
 .disc-qa { margin-top: 14px; }
@@ -853,7 +884,7 @@ tr:hover td {
 .prayer-private-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text-tertiary); background: var(--bg); padding: 3px 8px; border-radius: var(--radius-full); }
 .prayer-tabs { display: flex; gap: 4px; margin-bottom: 20px; }
 .prayer-tab { padding: 8px 20px; border-radius: var(--radius-full); font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); cursor: pointer; transition: all 0.15s; }
-.prayer-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+.prayer-tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
 /* Pastoral Care */
 .pastoral-grid-wrap { overflow-x: auto; margin-bottom: 16px; }
@@ -1060,7 +1091,7 @@ tr:hover td {
   white-space: nowrap;
 }
 .sortable-th:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (max-width: 768px) {
@@ -1161,7 +1192,7 @@ tr:hover td {
 .cal-detail-label { width: 90px; flex-shrink: 0; color: var(--text-tertiary); font-size: 13px; }
 .cal-cat-pill { display: inline-flex; align-items: center; gap: 6px; }
 .cal-badge-cancelled { background: var(--danger-bg); color: var(--danger); margin-bottom: 8px; display: inline-block; }
-.cal-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1200; padding: 12px 18px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 14px; font-weight: 500; max-width: calc(100vw - 32px); cursor: pointer; background: var(--sidebar-bg); color: #fff; }
+.cal-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1200; padding: 12px 18px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 14px; font-weight: 500; max-width: calc(100vw - 32px); cursor: pointer; background: var(--sidebar-bg); color: var(--sidebar-text-strong); }
 .cal-toast.warn { background: #8a4b00; }
 
 @media (max-width: 768px) {
@@ -1217,7 +1248,7 @@ tr:hover td {
 .cal-ym-day { border: none; background: none; border-radius: 6px; padding: 3px 0 2px; min-height: 34px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font: inherit; color: var(--text-primary); }
 .cal-ym-day:disabled { cursor: default; }
 .cal-ym-day:not(:disabled):hover { background: var(--surface-hover); }
-.cal-ym-day.today .cal-ym-num { background: var(--accent); color: #fff; font-weight: 700; }
+.cal-ym-day.today .cal-ym-num { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .cal-ym-num { font-size: 12px; line-height: 18px; min-width: 20px; border-radius: 10px; text-align: center; }
 .cal-ym-day:not(.has) .cal-ym-num { color: var(--text-secondary); }
 .cal-ym-dots { display: flex; gap: 2px; height: 6px; align-items: center; justify-content: center; }
@@ -1308,3 +1339,50 @@ tr:hover td {
   .events-item-title { font-size: 15px; }
 }
 .events-item-meta .cal-badge-cancelled { margin-bottom: 0; }
+
+/* goodservant.app landing, "church not found", "no access" (HostPages.tsx, Landing.tsx) */
+.host-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--bg); }
+.host-card { position: relative; width: 100%; max-width: 440px; padding: 40px 32px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.host-card h1 { font-size: 24px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.3px; }
+.host-card p { font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+.host-card .btn { margin-top: 4px; }
+.host-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.landing-lang { position: absolute; top: 16px; right: 16px; }
+.landing-signin { min-width: 160px; padding: 10px 20px; font-size: 14px; text-decoration: none; }
+.landing-who { margin-top: 8px; }
+.landing-section { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.landing-section h2 { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.landing-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.landing-list a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); text-decoration: none; font-weight: 600; font-size: 14px; }
+.landing-list a:hover, .landing-list a:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.landing-badge { font-size: 11px; font-weight: 600; color: var(--warning); background: var(--warning-bg); padding: 2px 8px; border-radius: var(--radius-full); }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* Sidebar header: the church's logo (or the Good Servant mark) and name */
+.sidebar-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sidebar-brand img, .sidebar-brand .brand-mark { flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px; object-fit: contain; }
+.sidebar-brand-text { min-width: 0; }
+.sidebar-header .sidebar-brand h1 { font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-header-logo { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; }
+
+/* Settings → Church → Branding */
+.branding-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.branding-logo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.branding-logo-box { width: 72px; height: 72px; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--preview-primary, var(--brand-primary)); }
+.branding-logo-box img { width: 100%; height: 100%; object-fit: contain; }
+.branding-color { display: flex; align-items: center; gap: 8px; }
+.branding-color input[type="color"] { width: 44px; height: 36px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.branding-color .form-input { max-width: 120px; font-family: ui-monospace, monospace; }
+.branding-preview { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 150px; }
+.branding-preview-side { background: var(--sidebar-bg); color: var(--sidebar-text); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.branding-preview-side strong { color: var(--sidebar-text-strong); padding: 0 8px 8px; }
+.branding-preview-side span { padding: 6px 8px; border-radius: 6px; }
+.branding-preview-side .active { background: var(--sidebar-active-bg); color: var(--sidebar-text-active); }
+.branding-preview-main { background: var(--bg); padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 14px; }
+.branding-preview-main a { color: var(--accent-text); font-weight: 600; }
+.branding-warnings { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.branding-warnings .warn { color: #8a5300; background: var(--warning-bg); padding: 8px 10px; border-radius: var(--radius-sm); }
+@media (max-width: 768px) {
+  .branding-grid { grid-template-columns: minmax(0, 1fr); }
+  .branding-preview { grid-template-columns: 120px minmax(0, 1fr); }
+}

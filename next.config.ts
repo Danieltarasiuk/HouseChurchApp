@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { legacyRedirects } from "./src/lib/hosts";
 
 const nextConfig: NextConfig = {
   images: {
@@ -14,6 +15,9 @@ const nextConfig: NextConfig = {
   // browsers that cached the redirect.
   async redirects() {
     return [
+      // house-church-app.vercel.app -> citychurch.goodservant.app, once
+      // LEGACY_REDIRECT=true (Production only; needs a redeploy to change).
+      ...legacyRedirects({ LEGACY_REDIRECT: process.env.LEGACY_REDIRECT }),
       { source: '/house-churches', destination: '/groups', permanent: false },
       { source: '/house-churches/:id', destination: '/groups/:id', permanent: false },
     ];

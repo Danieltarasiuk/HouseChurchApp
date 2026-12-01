@@ -6,9 +6,11 @@ import { useLang } from '@/context/LangContext';
 
 /**
  * The current church, and a menu to switch to another. Shown only to users
- * with more than one church and to platform admins. Switching sets the
- * church cookie on the server (POST /api/church/current, which checks the
- * membership) and reloads, so every page and the session pick it up.
+ * with more than one church and to platform admins. Switching opens the
+ * other church's own address ({slug}.goodservant.app; the session cookie
+ * covers every church). Where there are no church addresses (preview
+ * deployments) it sets the church cookie instead (POST /api/church/current,
+ * which checks the membership) and reloads.
  */
 export function ChurchSwitcher() {
   const { church, options, canSwitch } = useChurch();
@@ -20,6 +22,11 @@ export function ChurchSwitcher() {
   const switchTo = async (churchId: string) => {
     if (churchId === church.id) return;
     setBusy(true);
+    const href = options.find((o) => o.id === churchId)?.href;
+    if (href) {
+      window.location.assign(href);
+      return;
+    }
     setFailed(false);
     try {
       const res = await fetch('/api/church/current', {

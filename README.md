@@ -1,4 +1,6 @@
-# HouseChurchApp
+# Good Servant
+
+(Repository: HouseChurchApp.) Each church has its own address, `{slug}.goodservant.app`; `goodservant.app` is the landing page and central sign-in. Locally: `localhost:3000` is the landing page and `{slug}.localhost:3000` each church (e.g. `citychurch.localhost:3000`, `test-church.localhost:3000`).
 
 A bilingual (EN/ES) web app for managing a network of house churches — discipleship tracking, pastor training, attendance, prayer requests, and member management.
 

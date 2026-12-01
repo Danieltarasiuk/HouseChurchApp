@@ -26,7 +26,7 @@ const LABEL_FIELDS = [
  * Settings → Church (admins): name, timezone, default language, the group
  * label in both languages, the Check-Ins event name and the Church Center
  * URL. Saving reloads the page so the new label and timezone apply
- * everywhere. Logo and colours are PR 1.2.
+ * everywhere. The logo and colors are BrandingSettings.
  */
 export function ChurchSettings() {
   const { t } = useLang();

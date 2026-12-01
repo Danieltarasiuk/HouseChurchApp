@@ -46,7 +46,7 @@ async function lookupAddress(address: string): Promise<{ coords: { lat: number; 
   try {
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1`;
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'HouseChurchApp/1.0' },
+      headers: { 'User-Agent': 'GoodServant/1.0' },
     });
     if (!res.ok) {
       console.error(`Nominatim ${res.status} for: ${address}`);

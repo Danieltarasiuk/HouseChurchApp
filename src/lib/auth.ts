@@ -3,10 +3,9 @@ import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import bcryptjs from 'bcryptjs';
 import { authConfig } from '@/lib/auth.config';
-import { isProtectedPath } from '@/lib/protected-paths';
 import { googleSignIn } from '@/lib/memberLink';
 import { systemFindLoginUser, systemListMemberships, systemUserAccess } from '@/lib/system';
-import { pickChurch, readChurchCookie } from '@/lib/currentChurch';
+import { pickChurch, requestedChurch } from '@/lib/currentChurch';
 
 /**
  * How long the memberships cached in the JWT are trusted before they are
@@ -58,13 +57,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    // Middleware builds its NextAuth instance from authConfig, so in practice
-    // that copy of this callback is the one that runs. Kept here, reading the
-    // same shared list, so the two instances can never disagree.
-    async authorized({ auth: session, request }) {
-      if (!isProtectedPath(request.nextUrl.pathname)) return true;
-      return !!session?.user;
-    },
+    // The redirect allowlist (and anything else shared with the middleware).
+    // Which pages need a session is decided in src/middleware.ts.
+    ...authConfig.callbacks,
     async signIn({ user, account }) {
       if (account?.provider === 'google') {
         if (!user.email) return false;
@@ -118,17 +113,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async session({ session, token }) {
       if (session.user) {
-        // Role and status in the church this request is in, for the UI.
+        // Role and status in the church this request is in (by host, see
+        // currentChurch.ts), for the UI. None on goodservant.app itself.
         const memberships = (Array.isArray(token.memberships) ? token.memberships : []) as TokenMembership[];
         const isPlatformAdmin = token.isPlatformAdmin === true;
-        const requested = await readChurchCookie();
-        const picked = pickChurch({
+        const { requested, strict } = await requestedChurch();
+        const picked = strict && !requested ? null : pickChurch({
           memberships: memberships.map((m) => ({ churchId: m.c, role: m.r, status: m.s })),
           isPlatformAdmin,
           // A platform admin may open a church they do not belong to; the
           // server checks that it exists when the request runs there.
           churchIds: isPlatformAdmin && requested ? [requested] : [],
           requested,
+          strict,
         });
         const u = session.user as { id?: string; role?: string; status?: string; churchId?: string | null; isPlatformAdmin?: boolean };
         u.id = token.id as string;

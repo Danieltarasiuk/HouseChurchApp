@@ -50,10 +50,11 @@ export async function POST(request: Request) {
     // Hash password and insert — use ON CONFLICT to handle race condition
     const passwordHash = await bcryptjs.hash(password, 12);
 
-    // The church being signed up to (PR 1.2: from the subdomain).
+    // The church being signed up to: the subdomain's. goodservant.app itself
+    // and unknown addresses have none, and nobody signs up to "no church".
     const churchId = await resolveSignupChurch();
     if (!churchId) {
-      return NextResponse.json({ error: 'Registration failed. Please try again.', reason: 'registration_failed' }, { status: 500 });
+      return NextResponse.json({ error: "Sign up on your church's address", reason: 'no_church' }, { status: 400 });
     }
 
     // 'pending': nothing proves this person owns the email, so the account

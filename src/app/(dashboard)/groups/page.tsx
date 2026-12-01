@@ -213,7 +213,7 @@ export default function GroupsPage() {
       </div>
 
       {message && (
-        <div className="card" style={{ padding: '12px 16px', marginBottom: '16px', color: message.includes('Failed') || message.includes('Error') ? 'var(--danger)' : 'var(--accent)' }}>
+        <div className="card" style={{ padding: '12px 16px', marginBottom: '16px', color: message.includes('Failed') || message.includes('Error') ? 'var(--danger)' : 'var(--accent-text)' }}>
           {message}
         </div>
       )}

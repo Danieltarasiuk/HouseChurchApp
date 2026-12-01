@@ -35,11 +35,11 @@ export type LinkOutcome = 'linked' | 'created' | 'email_taken' | 'failed';
  */
 export async function googleSignIn(email: string, name: string | null | undefined): Promise<{ id: string }> {
   const normalized = email.toLowerCase().trim();
+  // Null on goodservant.app with no church to return to: the account only.
   const churchId = await resolveSignupChurch();
-  if (!churchId) throw new Error('No church to sign in to');
   // name is NOT NULL, so fall back to the email local part.
   const account = await systemGoogleAccount(normalized, name?.trim() || normalized.split('@')[0], churchId);
-  if (account.membershipCreated) {
+  if (churchId && account.membershipCreated) {
     await withChurch(churchId, () => linkOrCreateMember(account.userId, normalized, name), { separate: true });
   }
   return { id: account.userId };
