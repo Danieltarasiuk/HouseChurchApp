@@ -1,6 +1,6 @@
 import NextAuth from 'next-auth';
 import { NextResponse } from 'next/server';
-import { authConfig } from '@/lib/auth.config';
+import { authConfig, legacyCookieDeletions } from '@/lib/auth.config';
 import { sharedCookieDomain } from '@/lib/hosts';
 import { routePage } from '@/lib/pageRouting';
 
@@ -36,7 +36,11 @@ export default auth((req) => {
     centralSignIn: CENTRAL_SIGN_IN,
     dev: DEV,
   });
-  return decision.type === 'redirect' ? NextResponse.redirect(decision.url, decision.status) : NextResponse.next();
+  const res = decision.type === 'redirect' ? NextResponse.redirect(decision.url, decision.status) : NextResponse.next();
+  // Leftover default-named Auth.js cookies from before central sign-in
+  // (ignored, see auth.config.ts): delete them from this host.
+  for (const c of legacyCookieDeletions(req.cookies.getAll().map((x) => x.name))) res.headers.append('set-cookie', c);
+  return res;
 });
 
 export const config = {

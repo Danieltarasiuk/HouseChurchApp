@@ -32,6 +32,22 @@ const DEV = process.env.NODE_ENV !== 'production';
 export const SHARED_COOKIE_PREFIX = '__Secure-gs.';
 export const SHARED_CALLBACK_URL_COOKIE = `${SHARED_COOKIE_PREFIX}callback-url`;
 
+/** Auth.js's default secure names: on goodservant.app, only ever leftovers. */
+export const LEGACY_AUTH_COOKIE_PREFIX = '__Secure-authjs.';
+
+/**
+ * Set-Cookie values that delete the leftover default-named Auth.js cookies
+ * among `cookieNames` (chunked session tokens included) on the current host,
+ * when sign-in is central. They were host-only, so no Domain. Empty
+ * elsewhere (localhost and previews use the default names for real).
+ */
+export function legacyCookieDeletions(cookieNames: string[]): string[] {
+  if (!COOKIE_DOMAIN) return [];
+  return cookieNames
+    .filter((n) => n.startsWith(LEGACY_AUTH_COOKIE_PREFIX))
+    .map((n) => `${n}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; HttpOnly; SameSite=Lax`);
+}
+
 function sharedCookies(domain: string): NonNullable<NextAuthConfig['cookies']> {
   const options = { httpOnly: true, sameSite: 'lax' as const, path: '/', secure: true, domain };
   const short = { ...options, maxAge: 60 * 15 };
