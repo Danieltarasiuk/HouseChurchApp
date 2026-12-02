@@ -9,6 +9,8 @@ import { groupLabelsOf } from '@/lib/groupLabel';
 import { brandTheme } from '@/lib/brandTheme';
 import { brandVersion, pageChurch } from '@/lib/pageChurch';
 import { ChurchNotFound, NoChurchAccess } from '@/components/HostPages';
+import { PendingScreen } from '@/components/PendingScreen';
+import { SessionProvider } from 'next-auth/react';
 import type { ChurchSettings } from '@/lib/db';
 
 const APP_NAME = 'Good Servant';
@@ -30,7 +32,7 @@ function publicChurch(row: ChurchSettings | null): PublicChurch | null {
 /** The church whose branding the page wears: its own, or none (Good Servant). */
 async function brandedChurch(): Promise<ChurchSettings | null> {
   const page = await pageChurch();
-  return page.mode === 'church' ? page.church : null;
+  return page.mode === 'church' || page.mode === 'pending' ? page.church : null;
 }
 
 /** The visitor's chosen language, from the cookie LangProvider sets; else the church's default. */
@@ -70,7 +72,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const page = await pageChurch();
-  const row = page.mode === 'church' ? page.church : null;
+  const row = page.mode === 'church' || page.mode === 'pending' ? page.church : null;
   const church = publicChurch(row);
   const lang = await requestLanguage(row);
   // The church's colors as CSS variables (globals.css holds the defaults).
@@ -79,6 +81,7 @@ export default async function RootLayout({
   let content: React.ReactNode = children;
   if (page.mode === 'not_found') content = <ChurchNotFound apex={page.apex} />;
   if (page.mode === 'no_access') content = <NoChurchAccess apex={page.apex} churchName={page.church.name} />;
+  if (page.mode === 'pending') content = <SessionProvider><PendingScreen /></SessionProvider>;
 
   return (
     <html lang={lang} style={theme.vars as React.CSSProperties}>

@@ -211,13 +211,13 @@ describe('sign-up and sign-in by address', () => {
     expect(await sql(`SELECT id FROM users WHERE email LIKE 'x-%'`)).toEqual([]);
   });
 
-  it('Google sign-in on the apex joins the church it returns to (from the checked callback URL)', async () => {
+  it('Google sign-in on the apex asks to join the church it returns to (from the checked callback URL)', async () => {
     onHost('goodservant.app');
     cookieJar.set('__Secure-authjs.callback-url', 'https://test-church.goodservant.app/dashboard');
     const { googleSignIn } = await import('@/lib/memberLink');
     const { id } = await googleSignIn('g1@example.test', 'Gee One');
     expect(await sql('SELECT church_id, status FROM church_memberships WHERE user_id = $1', [id]))
-      .toEqual([{ church_id: CHURCH.test, status: 'active' }]);
+      .toEqual([{ church_id: CHURCH.test, status: 'pending' }]);
   });
 
   it('Google sign-in on the apex with no church to return to creates the account only', async () => {
@@ -230,6 +230,115 @@ describe('sign-up and sign-in by address', () => {
       const { id } = await googleSignIn(email, 'Gee');
       expect(await sql('SELECT church_id FROM church_memberships WHERE user_id = $1', [id]), String(cb)).toEqual([]);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Google sign-in on a church's address: linked and active only when the
+// church already has this email; otherwise pending, like an email sign-up
+// ---------------------------------------------------------------------------
+
+describe('Google sign-in joins a church only through its own member records', () => {
+  beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 }))));
+
+  const google = async (host: string, email: string, name = 'Google Person') => {
+    onHost(host);
+    const { googleSignIn } = await import('@/lib/memberLink');
+    return (await googleSignIn(email, name)).id;
+  };
+  const membership = async (userId: string, churchId: string) =>
+    (await sql('SELECT role, status FROM church_memberships WHERE user_id = $1 AND church_id = $2', [userId, churchId]))[0] ?? null;
+
+  it("a stranger's sign-in is pending, creates no member, and gets no data from any API", async () => {
+    const id = await google('test-church.goodservant.app', 'stranger@gmail.example', 'Stranger');
+    expect(await membership(id, CHURCH.test)).toEqual({ role: 'member', status: 'pending' });
+    expect(await membership(id, CHURCH.city)).toBeNull();
+    expect(await sql('SELECT id FROM members WHERE user_id = $1', [id])).toEqual([]);
+
+    sessionUser = { id };
+    for (const r of await readAll()) {
+      expect([r.name, r.status], r.name).toEqual([r.name, 403]);
+      // Admin-only routes refuse on the role first; the rest because it is pending.
+      expect(['account_pending', undefined], r.name).toContain((r.body as { reason?: string }).reason);
+      expect(leaks(r.body, T_MARKERS), r.name).toEqual([]);
+    }
+    // The page shows the waiting screen.
+    const { pageChurch } = await import('@/lib/pageChurch');
+    expect((await pageChurch()).mode).toBe('pending');
+  });
+
+  it("an email the church already has (synced from Planning Center) is linked and active", async () => {
+    await sql(`UPDATE members SET email = 'Pco.Person@Example.test', pco_id = 'pco-777' WHERE id = $1`, [M.T2]);
+    const id = await google('test-church.goodservant.app', 'pco.person@example.test');
+    expect(await membership(id, CHURCH.test)).toEqual({ role: 'member', status: 'active' });
+    expect((await sql('SELECT user_id FROM members WHERE id = $1', [M.T2]))[0].user_id).toBe(id);
+
+    sessionUser = { id };
+    const res = await (await route('me')).GET();
+    expect(res.status).toBe(200);
+  });
+
+  it('does not link a member that is inactive or already linked to someone else', async () => {
+    await sql(`UPDATE members SET email = 'gone@example.test', is_active = false WHERE id = $1`, [M.T2]);
+    const gone = await google('test-church.goodservant.app', 'gone@example.test');
+    expect(await membership(gone, CHURCH.test)).toMatchObject({ status: 'pending' });
+    expect((await sql('SELECT user_id FROM members WHERE id = $1', [M.T2]))[0].user_id).toBeNull();
+
+    const [{ email: takenEmail }] = await sql('SELECT email FROM members WHERE id = $1', [M.leaderT]);
+    const taken = await google('test-church.goodservant.app', String(takenEmail).toUpperCase());
+    expect(taken).not.toBe(U.leaderT);
+    expect(await membership(taken, CHURCH.test)).toMatchObject({ status: 'pending' });
+    expect((await sql('SELECT user_id FROM members WHERE id = $1', [M.leaderT]))[0].user_id).toBe(U.leaderT);
+  });
+
+  it("a member of CityChurch signing in on Test Church's address is pending there, still active at home", async () => {
+    // Sign-ins store emails lowercased; the fixtures' are mixed case.
+    await sql('UPDATE users SET email = LOWER(email) WHERE id = $1', [U.memberA1]);
+    const [{ email }] = await sql('SELECT email FROM users WHERE id = $1', [U.memberA1]);
+    const id = await google('test-church.goodservant.app', String(email));
+    expect(id).toBe(U.memberA1);
+    expect(await membership(U.memberA1, CHURCH.test)).toEqual({ role: 'member', status: 'pending' });
+    expect(await membership(U.memberA1, CHURCH.city)).toMatchObject({ status: 'active' });
+
+    as('memberA1');
+    for (const r of await readAll()) {
+      expect([r.name, r.status], r.name).toEqual([r.name, 403]);
+      expect(leaks(r.body, T_MARKERS), r.name).toEqual([]);
+    }
+    const { pageChurch } = await import('@/lib/pageChurch');
+    expect((await pageChurch()).mode).toBe('pending');
+    onHost('citychurch.goodservant.app');
+    expect((await (await route('me')).GET()).status).toBe(200);
+  });
+
+  it('an existing active membership is unaffected', async () => {
+    await sql('UPDATE users SET email = LOWER(email) WHERE id = $1', [U.both]);
+    const [{ email }] = await sql('SELECT email FROM users WHERE id = $1', [U.both]);
+    const before = await sql('SELECT church_id, role, status FROM church_memberships WHERE user_id = $1 ORDER BY church_id', [U.both]);
+    const linkedBefore = await sql('SELECT id FROM members WHERE user_id = $1 ORDER BY id', [U.both]);
+    for (const host of ['test-church.goodservant.app', 'citychurch.goodservant.app']) {
+      expect(await google(host, String(email))).toBe(U.both);
+    }
+    expect(await sql('SELECT church_id, role, status FROM church_memberships WHERE user_id = $1 ORDER BY church_id', [U.both])).toEqual(before);
+    expect(await sql('SELECT id FROM members WHERE user_id = $1 ORDER BY id', [U.both])).toEqual(linkedBefore);
+  });
+
+  it('a pending membership stays pending on a later sign-in, even if a matching member appears', async () => {
+    const id = await google('test-church.goodservant.app', 'later@example.test');
+    await sql(`UPDATE members SET email = 'later@example.test' WHERE id = $1`, [M.T2]);
+    await google('test-church.goodservant.app', 'later@example.test');
+    expect(await membership(id, CHURCH.test)).toMatchObject({ status: 'pending' });
+    expect((await sql('SELECT user_id FROM members WHERE id = $1', [M.T2]))[0].user_id).toBeNull();
+  });
+
+  it('an admin approves it like any pending account', async () => {
+    const id = await google('test-church.goodservant.app', 'approve-me@example.test');
+    onHost('test-church.goodservant.app');
+    as('adminT');
+    const { POST } = await import('@/app/api/settings/users/approve/route');
+    const res = await POST(new Request('http://x/api/settings/users/approve', { method: 'POST', body: JSON.stringify({ userId: id, create: true }) }));
+    expect(res.status).toBe(200);
+    expect(await membership(id, CHURCH.test)).toMatchObject({ status: 'active' });
   });
 });
 

@@ -92,10 +92,11 @@ export async function systemCreatePendingAccount(
 
 /**
  * Google sign-in: the account for this (Google-verified) email, created if
- * new, and an ACTIVE membership in the church being signed in to if the
- * account has none there yet. An existing membership is left as it is (a
- * pending one stays pending). With no church (signing in on goodservant.app
- * itself) only the account is found or created.
+ * new, and a PENDING membership in the church being signed in to if the
+ * account has none there yet (googleSignIn() then activates it only if it
+ * can link the account to that church's member with the same email). An
+ * existing membership is left as it is. With no church (signing in on
+ * goodservant.app itself) only the account is found or created.
  */
 export async function systemGoogleAccount(
   email: string, name: string, churchId: string | null
@@ -117,7 +118,7 @@ export async function systemGoogleAccount(
   if (!churchId) return { userId: String(user.id), userCreated: user.created === true, membershipCreated: false };
   const joined = await systemSql(
     `INSERT INTO church_memberships (user_id, church_id, role, status)
-     VALUES ($1, $2, 'member', 'active')
+     VALUES ($1, $2, 'member', 'pending')
      ON CONFLICT (user_id, church_id) DO NOTHING
      RETURNING id`,
     [user.id, churchId]

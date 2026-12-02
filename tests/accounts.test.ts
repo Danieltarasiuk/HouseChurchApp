@@ -219,7 +219,7 @@ describe('approve and link', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Google sign-in still links (Google verifies the email)
+// Google sign-in links a same-email member, else waits for approval
 // ---------------------------------------------------------------------------
 
 describe('Google sign-in', () => {
@@ -231,10 +231,11 @@ describe('Google sign-in', () => {
     expect((await sql('SELECT user_id FROM members WHERE id = $1', [M.A2]))[0].user_id).toBe(account.id);
   });
 
-  it('creates a member when none has the email', async () => {
+  it('with no member of that email, waits for approval like an email sign-up (no member created)', async () => {
     const { googleSignIn } = await import('@/lib/memberLink');
     const account = await googleSignIn('fresh@example.test', 'Fresh Face');
-    expect(await sql('SELECT first_name FROM members WHERE user_id = $1', [account.id])).toEqual([{ first_name: 'Fresh' }]);
+    expect((await userByEmail('fresh@example.test')).status).toBe('pending');
+    expect(await sql('SELECT first_name FROM members WHERE user_id = $1', [account.id])).toEqual([]);
   });
 
   it('an existing pending account stays pending and is not linked', async () => {
