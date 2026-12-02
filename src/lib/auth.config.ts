@@ -20,16 +20,27 @@ const DEV = process.env.NODE_ENV !== 'production';
  * started (any church's subdomain) to the callback on goodservant.app.
  * Secure names, since sharedCookieDomain() is only set for https. The CSRF
  * cookie keeps its default __Host- name: host-only, which is what it checks.
+ *
+ * Names of their own, not Auth.js's defaults: before central sign-in,
+ * goodservant.app served the app with host-only cookies under the default
+ * names. A browser that still has one sends it alongside the shared cookie
+ * of the same name, older first, and Auth.js reads the first. A stale
+ * callback-url then sent Google sign-ins to the landing page instead of the
+ * church they started from (and a stale session-token could outlive sign-out).
+ * With distinct names the leftovers are simply ignored.
  */
+export const SHARED_COOKIE_PREFIX = '__Secure-gs.';
+export const SHARED_CALLBACK_URL_COOKIE = `${SHARED_COOKIE_PREFIX}callback-url`;
+
 function sharedCookies(domain: string): NonNullable<NextAuthConfig['cookies']> {
   const options = { httpOnly: true, sameSite: 'lax' as const, path: '/', secure: true, domain };
   const short = { ...options, maxAge: 60 * 15 };
   return {
-    sessionToken: { name: '__Secure-authjs.session-token', options },
-    callbackUrl: { name: '__Secure-authjs.callback-url', options },
-    pkceCodeVerifier: { name: '__Secure-authjs.pkce.code_verifier', options: short },
-    state: { name: '__Secure-authjs.state', options: short },
-    nonce: { name: '__Secure-authjs.nonce', options },
+    sessionToken: { name: `${SHARED_COOKIE_PREFIX}session-token`, options },
+    callbackUrl: { name: SHARED_CALLBACK_URL_COOKIE, options },
+    pkceCodeVerifier: { name: `${SHARED_COOKIE_PREFIX}pkce.code_verifier`, options: short },
+    state: { name: `${SHARED_COOKIE_PREFIX}state`, options: short },
+    nonce: { name: `${SHARED_COOKIE_PREFIX}nonce`, options },
   };
 }
 

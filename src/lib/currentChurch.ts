@@ -2,7 +2,8 @@ import { cookies } from 'next/headers';
 import {
   isUuid, systemListChurches, systemListMemberships, systemUserAccess, type Membership,
 } from '@/lib/system';
-import { classifyHost, isAllowedRedirectUrl } from '@/lib/hosts';
+import { classifyHost, isAllowedRedirectUrl, sharedCookieDomain } from '@/lib/hosts';
+import { SHARED_CALLBACK_URL_COOKIE } from '@/lib/auth.config';
 import { churchIdForSlug, resolveHostChurch, type HostChurch } from '@/lib/hostChurch';
 
 /**
@@ -107,8 +108,14 @@ export async function resolveChurchForUser(userId: string, requested?: string | 
   });
 }
 
-/** Auth.js keeps the validated post-sign-in URL in this cookie during sign-in. */
-const CALLBACK_URL_COOKIES = ['__Secure-authjs.callback-url', 'authjs.callback-url'];
+/**
+ * Auth.js keeps the validated post-sign-in URL in this cookie during sign-in:
+ * the shared name with central sign-in (auth.config.ts), else its defaults.
+ * Never the default name on goodservant.app, which may be a stale leftover.
+ */
+const CALLBACK_URL_COOKIES = () => (sharedCookieDomain(process.env.AUTH_URL ?? process.env.NEXTAUTH_URL)
+  ? [SHARED_CALLBACK_URL_COOKIE]
+  : ['__Secure-authjs.callback-url', 'authjs.callback-url']);
 
 /**
  * On goodservant.app (central sign-in) the church being signed in to is the
@@ -120,7 +127,7 @@ async function churchFromSignInReturn(): Promise<string | null> {
   let value: string | undefined;
   try {
     const jar = await cookies();
-    value = CALLBACK_URL_COOKIES.map((n) => jar.get(n)?.value).find(Boolean);
+    value = CALLBACK_URL_COOKIES().map((n) => jar.get(n)?.value).find(Boolean);
   } catch {
     return null;
   }

@@ -20,6 +20,8 @@ function persistLanguage(lang: Language) {
   // On goodservant.app the choice covers every church's subdomain too.
   const host = window.location.hostname;
   const domain = host === 'goodservant.app' || host.endsWith('.goodservant.app') ? '; domain=.goodservant.app' : '';
+  // A host-only copy left from before would be sent first and win; drop it.
+  if (domain) document.cookie = `${LANG_COOKIE}=; path=/; max-age=0; samesite=lax`;
   document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax${domain}`;
   try { localStorage.setItem(LANG_COOKIE, lang); } catch { /* storage unavailable */ }
   document.documentElement.lang = lang;
