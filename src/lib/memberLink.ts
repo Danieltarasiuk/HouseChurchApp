@@ -30,8 +30,9 @@ export type LinkOutcome = 'linked' | 'created' | 'email_taken' | 'failed';
  *
  * The first sign-in there creates a membership (and the account, if new):
  *   - ACTIVE, linked to that church's existing, unlinked, active member with
- *     the same email (typically synced from Planning Center). Safe because
- *     Google has verified the address, and the church itself recorded it.
+ *     the same email (typically synced from Planning Center), when exactly
+ *     one has it. Safe because Google has verified the address, and the
+ *     church itself recorded it.
  *   - PENDING otherwise, exactly like an email/password sign-up: the waiting
  *     screen and no church data until an admin approves and links it.
  * An existing membership signs in as it is (active stays active, pending
@@ -50,20 +51,22 @@ export async function googleSignIn(email: string, name: string | null | undefine
 }
 
 /**
- * Runs in the church just joined: links the account to the oldest unlinked,
+ * Runs in the church just joined: links the account to the one unlinked,
  * active member with this email and activates the (pending) membership, in
  * one statement, so the account is never active without its member. No such
- * member: nothing changes and the membership stays pending. Never throws: a
+ * member, or more than one (a shared family email: an admin picks the right
+ * person): nothing changes and the membership stays pending. Never throws: a
  * failure leaves it pending, the safe side.
  */
 export async function linkAndActivate(userId: string, email: string): Promise<'linked' | 'pending'> {
   try {
     const rows = await sql(
-      `WITH target AS (
+      `WITH candidates AS (
          SELECT id FROM members
          WHERE LOWER(email) = $2 AND user_id IS NULL AND is_active = true
-         ORDER BY joined_at NULLS LAST, id
-         LIMIT 1
+       ), target AS (
+         -- Exactly one: a shared (family) email is for an admin to resolve.
+         SELECT id FROM candidates WHERE (SELECT count(*) FROM candidates) = 1
        ), linked AS (
          UPDATE members SET user_id = $1::uuid
          WHERE id = (SELECT id FROM target) AND user_id IS NULL

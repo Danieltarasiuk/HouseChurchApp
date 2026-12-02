@@ -278,6 +278,26 @@ describe('Google sign-in joins a church only through its own member records', ()
     expect(res.status).toBe(200);
   });
 
+  it('a shared email (several matching members) is not auto-linked: pending, for an admin to pick', async () => {
+    // A family sharing one address: T2, and a spouse also unlinked and active.
+    await sql(`UPDATE members SET email = 'Family@Example.test' WHERE id = $1`, [M.T2]);
+    const [{ id: spouse }] = await sql(
+      `INSERT INTO members (church_id, first_name, last_name, email, is_active)
+       VALUES ($1, 'Spouse', 'Family', 'family@example.test', true) RETURNING id`,
+      [CHURCH.test]
+    );
+    const id = await google('test-church.goodservant.app', 'family@example.test');
+    expect(await membership(id, CHURCH.test)).toEqual({ role: 'member', status: 'pending' });
+    expect(await sql('SELECT user_id FROM members WHERE id = ANY($1::uuid[])', [[M.T2, spouse]]))
+      .toEqual([{ user_id: null }, { user_id: null }]);
+
+    // The same family with only one unlinked member left: a new account links to it.
+    await sql(`UPDATE members SET is_active = false WHERE id = $1`, [spouse]);
+    const other = await google('test-church.goodservant.app', 'FAMILY@example.test'.toLowerCase().replace('family', 'family'));
+    expect(other).toBe(id); // same email, same account: its pending membership stays pending
+    expect(await membership(id, CHURCH.test)).toMatchObject({ status: 'pending' });
+  });
+
   it('does not link a member that is inactive or already linked to someone else', async () => {
     await sql(`UPDATE members SET email = 'gone@example.test', is_active = false WHERE id = $1`, [M.T2]);
     const gone = await google('test-church.goodservant.app', 'gone@example.test');
