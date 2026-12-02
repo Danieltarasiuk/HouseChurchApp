@@ -18,6 +18,7 @@ export { brandVersion } from '@/lib/brandTheme';
  *   not_found  an address no church has
  *   no_access  a church the signed-in user is not in (no data, just its name)
  *   pending    a church where the signed-in user's membership awaits approval
+ *   declined   a church that declined the signed-in user's request to join
  *   church     the church this page is for (signed in: the current church;
  *              signed out: the one being signed in or up to), and the
  *              churches the switcher offers
@@ -27,6 +28,7 @@ export type PageChurch =
   | { mode: 'not_found'; host: string | null; apex: string | null }
   | { mode: 'no_access'; host: string | null; apex: string | null; church: ChurchSettings }
   | { mode: 'pending'; host: string | null; apex: string | null; church: ChurchSettings }
+  | { mode: 'declined'; host: string | null; apex: string | null; church: ChurchSettings }
   | { mode: 'church'; host: string | null; apex: string | null; church: ChurchSettings | null; options: ChurchOption[]; canSwitch: boolean };
 
 const hrefFor = (slug: string, host: string | null) => {
@@ -64,9 +66,9 @@ export const pageChurch = cache(async (): Promise<PageChurch> => {
 
     // Waiting for this church's approval (perhaps active elsewhere): the
     // waiting screen, whatever the path.
-    if (resolved.status === 'pending') {
+    if (resolved.status === 'pending' || resolved.status === 'declined') {
       const church = await systemGetChurch(resolved.churchId);
-      if (church) return { mode: 'pending', host, apex, church };
+      if (church) return { mode: resolved.status, host, apex, church };
     }
 
     let options: ChurchOption[];

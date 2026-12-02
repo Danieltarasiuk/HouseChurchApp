@@ -10,7 +10,7 @@ import { seedChurch, U, M, GROUP, CHURCH } from './helpers/fixtures';
  * for every renamed value. The dev branch round trips (each up, down, up)
  * are the check against real data; this keeps the chain honest in CI.
  *
- *   003 down → 002 down → 001 down → 001 up → 002 up → 003 up
+ *   004 down → 003 down → 002 down → 001 down → 001 up → 002 up → 003 up → 004 up
  */
 const file = (name: string) => readFileSync(path.resolve(__dirname, '../db/migrations', name), 'utf8');
 
@@ -54,11 +54,15 @@ beforeAll(async () => {
   await db.sql(`INSERT INTO church_memberships (user_id, church_id, role, status) VALUES ($1, $2, 'member', 'pending')`, [id, C]);
 }); // hookTimeout in vitest.config.ts
 
-describe('migrations 001–003, down and back up', () => {
+describe('migrations 001–004, down and back up', () => {
   it('each step restores the previous one, and the chain ends where it started', async () => {
     const start = await catalog();
     const startData = await groupData('groups', 'group_id');
     const startRoles = await db.sql(`SELECT user_id::text AS id, role, status FROM church_memberships ORDER BY user_id`);
+
+    // 004 down: no declined status or columns.
+    await db.pg.exec(file('004_declined_requests.down.sql'));
+    expect(await hasColumn('church_memberships', 'declined_at')).toBe(false);
 
     // 003 down: roles back on users, row-level security off, church_id optional.
     await db.pg.exec(file('003_churches_contract.down.sql'));
@@ -90,6 +94,7 @@ describe('migrations 001–003, down and back up', () => {
     await db.pg.exec(file('002_churches_expand.sql'));
     expect(await db.sql(`SELECT user_id::text AS id, role, status FROM church_memberships ORDER BY user_id`)).toEqual(startRoles);
     await db.pg.exec(file('003_churches_contract.sql'));
+    await db.pg.exec(file('004_declined_requests.sql'));
 
     expect(await catalog()).toEqual(start);
     expect(await groupData('groups', 'group_id')).toEqual(startData);
@@ -113,7 +118,7 @@ describe('migrations 001–003, down and back up', () => {
   it('each migration is one transaction: a failure part-way leaves nothing changed', async () => {
     db = await newTestDb(); // schema.sql = already migrated
     const before = await catalog();
-    for (const name of ['001_rename_groups.sql', '002_churches_expand.sql', '003_churches_contract.sql']) {
+    for (const name of ['001_rename_groups.sql', '002_churches_expand.sql', '003_churches_contract.sql', '004_declined_requests.sql']) {
       await expect(db.pg.exec(file(name))).rejects.toThrow();
       await db.pg.exec('ROLLBACK');
     }
@@ -130,5 +135,26 @@ describe('migrations 001–003, down and back up', () => {
     await expect(db.pg.exec(file('002_churches_expand.sql'))).rejects.toThrow(/kinly_app does not exist/);
     await db.pg.exec('ROLLBACK');
     expect(await hasColumn('members', 'church_id')).toBe(false);
+  });
+});
+
+describe('migration 004: declined requests', () => {
+  it('allows declined (with when and by whom); down turns declined back into pending, up restores the schema', async () => {
+    db = await newTestDb();
+    await seedChurch(db, { testChurch: false });
+    const start = await catalog();
+    const [{ id }] = await db.sql(`INSERT INTO users (name, email) VALUES ('No', 'no@example.test') RETURNING id`);
+    await db.sql(`INSERT INTO church_memberships (user_id, church_id, role, status, declined_at, declined_by) VALUES ($1, $2, 'member', 'declined', now(), $3)`, [id, CHURCH.city, U.admin]);
+    // A declined request is always a plain member, like a pending one.
+    await expect(db.sql(`UPDATE church_memberships SET role = 'admin' WHERE user_id = $1`, [id])).rejects.toThrow();
+
+    await db.pg.exec(file('004_declined_requests.down.sql'));
+    expect(await db.sql(`SELECT status FROM church_memberships WHERE user_id = $1`, [id])).toEqual([{ status: 'pending' }]);
+    await expect(db.sql(`UPDATE church_memberships SET status = 'declined' WHERE user_id = $1`, [id])).rejects.toThrow();
+
+    await db.pg.exec(file('004_declined_requests.sql'));
+    expect(await catalog()).toEqual(start);
+    const [verify] = await db.sql(file('004_declined_requests.verify.sql'));
+    expect(verify).toMatchObject({ status_check_allows_declined: true, declined_columns_present: true, declined_by_fk: true });
   });
 });

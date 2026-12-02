@@ -6,8 +6,8 @@ import { inChurch } from '@/lib/churchRoute';
 const VALID_ROLES = ['member', 'group_leader', 'admin'];
 
 /**
- * The accounts of this church: everyone with a membership here, with their
- * role and status in this church. (church_memberships has no row-level
+ * The accounts of this church: everyone with a membership here (declined
+ * requests aside), with their role and status in this church. (church_memberships has no row-level
  * security, so every query on it here names the church explicitly.)
  */
 async function handleGET() {
@@ -27,7 +27,7 @@ async function handleGET() {
               COALESCE((SELECT ia.is_active FROM incubator_access ia WHERE ia.user_id = u.id), false) AS incubator_access
        FROM church_memberships cm
        JOIN users u ON u.id = cm.user_id
-       WHERE cm.church_id = $1
+       WHERE cm.church_id = $1 AND cm.status <> 'declined'
        ORDER BY (cm.status = 'pending') DESC, u.name ASC`,
       [currentChurchId()]
     );
@@ -77,7 +77,7 @@ async function handlePATCH(request: Request) {
     }
     // A pending account must be approved first (it stays a plain member until
     // then; the database enforces this too).
-    if (membership.status === 'pending') {
+    if (membership.status !== 'active') {
       return NextResponse.json({ error: 'Approve this account before changing its role', reason: 'pending' }, { status: 409 });
     }
 

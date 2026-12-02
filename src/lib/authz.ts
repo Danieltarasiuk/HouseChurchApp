@@ -29,8 +29,8 @@ export interface Viewer {
    * member). Only for the group_leader role; empty for everyone else.
    */
   ledGroupIds: string[];
-  /** 'pending' = an email sign-up an admin has not approved yet. */
-  status: 'active' | 'pending';
+  /** 'pending' = a request to join not approved yet; 'declined' = an admin declined it. */
+  status: 'active' | 'pending' | 'declined';
 }
 
 const ROLES: Role[] = ['admin', 'group_leader', 'member'];
@@ -54,7 +54,8 @@ export async function loadViewer(userId: string): Promise<Viewer | null> {
   const isPlatformAdmin = access.is_platform_admin === true;
   if (!isPlatformAdmin && !access.role) return null;
   const safeRole: Role = isPlatformAdmin ? 'admin' : ROLES.includes(access.role) ? access.role : 'member';
-  const status: Viewer['status'] = isPlatformAdmin || access.status === 'active' ? 'active' : 'pending';
+  const status: Viewer['status'] = isPlatformAdmin || access.status === 'active' ? 'active'
+    : access.status === 'declined' ? 'declined' : 'pending';
 
   const own = await sql(
     `SELECT id, group_id FROM members
@@ -106,6 +107,9 @@ export async function requireViewer(opts: { roles?: Role[]; allowPending?: boole
   }
   // A pending account gets no member data, directory or prayer requests:
   // every route behind requireViewer refuses it (a missing users row too).
+  if (viewer.status === 'declined') {
+    return { error: NextResponse.json({ error: 'Request to join was declined', reason: 'request_declined' }, { status: 403 }) };
+  }
   if (viewer.status !== 'active' && !opts.allowPending) {
     return { error: NextResponse.json({ error: 'Account pending approval', reason: 'account_pending' }, { status: 403 }) };
   }

@@ -1386,3 +1386,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   .branding-grid { grid-template-columns: minmax(0, 1fr); }
   .branding-preview { grid-template-columns: 120px minmax(0, 1fr); }
 }
+
+/* Settings → accounts waiting for approval: confirm a decline */
+.decline-confirm { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--danger-bg); display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-primary); }
+.signup-method { font-weight: 600; color: var(--text-secondary); }
