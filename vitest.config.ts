@@ -20,6 +20,10 @@ export default defineConfig({
     // 'savepoint "app_tx_N" does not exist'. Real hangs still fail, just
     // later.
     testTimeout: 30_000,
+    // next-auth imports "next/server" without an extension, which Node's ESM
+    // loader rejects; let Vite resolve it (tests/session-cookies.test.ts runs
+    // the real middleware).
+    server: { deps: { inline: ['next-auth'] } },
     hookTimeout: 60_000,
   },
 });

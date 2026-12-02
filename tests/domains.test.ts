@@ -220,6 +220,20 @@ describe('sign-up and sign-in by address', () => {
       .toEqual([{ church_id: CHURCH.test, status: 'pending' }]);
   });
 
+  it('with central sign-in, the church comes from the shared callback cookie; a stale default-named one is ignored', async () => {
+    vi.stubEnv('NEXTAUTH_URL', 'https://goodservant.app');
+    onHost('goodservant.app');
+    cookieJar.set('__Secure-authjs.callback-url', 'https://citychurch.goodservant.app/dashboard'); // stale, host-only
+    cookieJar.set('__Secure-gs.callback-url', 'https://test-church.goodservant.app/dashboard');
+    const { googleSignIn } = await import('@/lib/memberLink');
+    const { id } = await googleSignIn('central@example.test', 'Central');
+    expect(await sql('SELECT church_id FROM church_memberships WHERE user_id = $1', [id])).toEqual([{ church_id: CHURCH.test }]);
+
+    cookieJar.delete('__Secure-gs.callback-url');
+    const { id: other } = await googleSignIn('central2@example.test', 'Central Two');
+    expect(await sql('SELECT church_id FROM church_memberships WHERE user_id = $1', [other])).toEqual([]);
+  });
+
   it('Google sign-in on the apex with no church to return to creates the account only', async () => {
     onHost('goodservant.app');
     const { googleSignIn } = await import('@/lib/memberLink');
