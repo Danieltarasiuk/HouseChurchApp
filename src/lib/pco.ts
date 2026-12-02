@@ -4,6 +4,7 @@ import { isoDateInChurchTz } from '@/lib/churchTime';
 
 export type PcoErrorReason =
   | 'not_connected'
+  | 'needs_reconnect'
   | 'missing_credentials'
   | 'invalid_credentials'
   | 'permission_denied'
@@ -16,6 +17,7 @@ export type PcoTokenResult =
 
 export const PCO_ERROR_MESSAGES: Record<PcoErrorReason, string> = {
   not_connected: 'Planning Center not connected. Please connect first.',
+  needs_reconnect: 'The Planning Center connection belongs to someone who is no longer an admin of this church. An admin needs to reconnect Planning Center.',
   missing_credentials: 'Planning Center credentials are not configured on the server (PCO_APP_ID / PCO_SECRET).',
   invalid_credentials: 'Planning Center authorization expired or was revoked. Please reconnect.',
   permission_denied: 'Planning Center denied access. Check the app permissions in PCO.',
@@ -23,22 +25,44 @@ export const PCO_ERROR_MESSAGES: Record<PcoErrorReason, string> = {
   bad_refresh_response: 'Planning Center sent an incomplete token response; the stored connection was kept. Please try again later.',
 };
 
+/** Every request to Planning Center says who is calling (PCO requires a User-Agent). */
+export const PCO_USER_AGENT = 'GoodServant (https://goodservant.app)';
+
 /**
- * Picks the user whose stored token the current church's sync runs as.
- * Cron has no session, so it borrows the connected admin's token —
- * preferring an admin of this church when several users have connected.
- * (pco_tokens is per church: row-level security shows only this church's.)
+ * Picks the user whose stored token the current church's sync and Planning
+ * Center writes run as: an active admin of this church (or a platform
+ * admin), most recently connected first. Never anyone else's: a token left
+ * by someone who is no longer an admin here is not used (see
+ * getPcoConnection). (pco_tokens is per church: row-level security shows
+ * only this church's.)
  */
 export async function getPcoSyncUserId(): Promise<string | null> {
+  return (await getPcoConnection()).userId;
+}
+
+/**
+ * The church's Planning Center connection:
+ *   connected        a current admin's token (userId)
+ *   needs_reconnect  tokens exist, but none from a current admin: no sync,
+ *                    no writes, and Settings asks an admin to reconnect
+ *   not_connected    no token at all
+ */
+export async function getPcoConnection(): Promise<
+  | { state: 'connected'; userId: string }
+  | { state: 'needs_reconnect' | 'not_connected'; userId: null }
+> {
   const rows = await sql(
-    `SELECT t.user_id
+    `SELECT t.user_id,
+            ((cm.role = 'admin' AND cm.status = 'active') OR u.is_platform_admin IS TRUE) AS is_admin
      FROM pco_tokens t
+     LEFT JOIN users u ON u.id = t.user_id
      LEFT JOIN church_memberships cm ON cm.user_id = t.user_id AND cm.church_id = $1
-     ORDER BY (cm.role = 'admin') DESC NULLS LAST, t.created_at DESC
-     LIMIT 1`,
+     ORDER BY 2 DESC NULLS LAST, (cm.role = 'admin') DESC NULLS LAST, t.created_at DESC`,
     [currentChurchId()]
   );
-  return rows.length > 0 ? rows[0].user_id : null;
+  if (rows.length === 0) return { state: 'not_connected', userId: null };
+  if (rows[0].is_admin !== true) return { state: 'needs_reconnect', userId: null };
+  return { state: 'connected', userId: String(rows[0].user_id) };
 }
 
 /**
@@ -138,7 +162,7 @@ async function refreshPcoToken(userId: string): Promise<PcoTokenResult> {
     try {
       res = await fetch('https://api.planningcenteronline.com/oauth/token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': PCO_USER_AGENT },
         body: JSON.stringify({
           grant_type: 'refresh_token',
           refresh_token: rows[0].refresh_token,
@@ -188,7 +212,7 @@ export async function verifyPcoToken(token: string): Promise<{ ok: true } | { ok
   let res: Response;
   try {
     res = await fetch('https://api.planningcenteronline.com/people/v2/people?per_page=1', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, 'User-Agent': PCO_USER_AGENT },
     });
   } catch {
     return { ok: false, error: 'pco_unavailable' };
@@ -211,6 +235,7 @@ interface PcoPerson {
     status: string;
     gender: string | null;    // "M" or "F" or null
     birthdate: string | null; // "YYYY-MM-DD" or null
+    nickname?: string | null;
   };
   relationships?: {
     primary_campus?: { data: { id: string } | null };
@@ -230,6 +255,7 @@ interface SyncedPerson {
   pco_id: string;
   first_name: string;
   last_name: string;
+  nickname: string;
   email: string;
   phone: string;
   campus_pco_id: string | null;
@@ -336,7 +362,7 @@ async function fetchAllPages(token: string, firstUrl: string): Promise<PagesResu
 
     let res: Response;
     try {
-      res = await fetch(nextUrl, { headers: { Authorization: `Bearer ${token}` } });
+      res = await fetch(nextUrl, { headers: { Authorization: `Bearer ${token}`, 'User-Agent': PCO_USER_AGENT } });
     } catch (e) {
       return { ok: false, code: 'network_error', params: { detail: e instanceof Error ? e.message : String(e) } };
     }
@@ -502,6 +528,7 @@ export async function fetchAllPeople(
       pco_id: person.id,
       first_name: person.attributes.first_name,
       last_name: person.attributes.last_name,
+      nickname: typeof person.attributes.nickname === 'string' ? person.attributes.nickname : '',
       email: (emailMap.get(person.id) || '').toLowerCase(),
       phone: phoneMap.get(person.id) || '',
       campus_pco_id: person.relationships?.primary_campus?.data?.id || null,
@@ -746,11 +773,12 @@ async function writeSyncedData(
         `INSERT INTO members (church_id, first_name, last_name, email, phone, group_id,
                               gender, date_of_birth,
                               address_street, address_city, address_state, address_zip,
-                              pco_id, campus_pco_id, pco_household_id, household_name, is_active)
-         VALUES ($18, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, true)
+                              pco_id, campus_pco_id, pco_household_id, household_name, is_active, nickname)
+         VALUES ($18, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, true, $19)
          ON CONFLICT (church_id, pco_id) DO UPDATE SET
            first_name = EXCLUDED.first_name,
            last_name = EXCLUDED.last_name,
+           nickname = EXCLUDED.nickname,
            email = COALESCE(NULLIF(EXCLUDED.email, ''), members.email),
            phone = COALESCE(NULLIF(EXCLUDED.phone, ''), members.phone),
            group_id = CASE WHEN $17 THEN EXCLUDED.group_id ELSE members.group_id END,
@@ -778,6 +806,7 @@ async function writeSyncedData(
           householdsRes.ok,
           campusesRes.ok,
           churchId,
+          person.nickname || null,
         ]
       );
 
@@ -855,7 +884,7 @@ const localDate = (iso: string) => isoDateInChurchTz(new Date(iso), currentChurc
 async function pcoGet(token: string, url: string) {
   let res: Response;
   try {
-    res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, 'User-Agent': PCO_USER_AGENT } });
   } catch {
     throw new PcoCheckInsError('Planning Center is unavailable.', 502);
   }

@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { withChurch } from '@/lib/db';
 import { systemListChurches } from '@/lib/system';
 import {
-  getPcoSyncUserId,
+  getPcoConnection,
   getValidPcoToken,
   runPcoSync,
   logSync,
@@ -28,16 +28,19 @@ export const maxDuration = 60;
 const GEOCODE_BUDGET_MS = 45_000;
 
 type ChurchSyncOutcome =
-  | { status: 'skipped'; reason: 'not_connected' }
+  | { status: 'skipped'; reason: 'not_connected' | 'needs_reconnect' }
   | { status: 'failed'; reason: string; detail?: string }
   | ({ status: 'ok' | 'warnings' | 'failed_people' } & Record<string, unknown>);
 
 /** One church's sync, inside its church context. Never throws. */
 async function syncCurrentChurch(geocodeDeadline: number): Promise<ChurchSyncOutcome> {
   try {
-    const userId = await getPcoSyncUserId();
+    const connection = await getPcoConnection();
     // Never connected: nothing to keep alive, and not an error for this church.
-    if (!userId) return { status: 'skipped', reason: 'not_connected' };
+    // Connected only by someone who is no longer an admin: skipped, never run
+    // with their token; Settings asks an admin to reconnect.
+    if (connection.state !== 'connected') return { status: 'skipped', reason: connection.state };
+    const userId = connection.userId;
 
     const tokenResult = await getValidPcoToken(userId);
     if (tokenResult.error) {

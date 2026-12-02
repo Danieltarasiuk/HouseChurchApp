@@ -12,8 +12,9 @@ import { PrivacyControls } from '@/components/PrivacyControls';
 import { ChurchSettings } from '@/components/ChurchSettings';
 import { BrandingSettings } from '@/components/BrandingSettings';
 import { PendingAccounts, type LinkableMember } from '@/components/PendingAccounts';
+import { ProfileChangeLog } from '@/components/ProfileChangeLog';
 
-const PCO_REASONS = ['not_connected', 'missing_credentials', 'invalid_credentials', 'permission_denied', 'pco_unavailable', 'bad_refresh_response'];
+const PCO_REASONS = ['not_connected', 'needs_reconnect', 'missing_credentials', 'invalid_credentials', 'permission_denied', 'pco_unavailable', 'bad_refresh_response'];
 const hasPcoReason = (r: string) => PCO_REASONS.includes(r);
 
 const SYNC_STATUS_KEY: Record<SyncStatus, string> = {
@@ -433,6 +434,9 @@ function SettingsContent() {
           description={t('privacy.churchDesc')}
         />
       </div>
+
+      {/* Who changed which member's profile (and whether it went to Planning Center) */}
+      <ProfileChangeLog />
 
       {/* Requests to join waiting for an admin to approve and link, or decline */}
       <PendingAccounts

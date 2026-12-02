@@ -6,7 +6,7 @@ import { auth } from '@/lib/auth';
 import {
   pcoCallbackBase, pcoStateCookieOptions, pcoStateMatches, verifyPcoState, PCO_CALLBACK_PATH, PCO_STATE_COOKIE,
 } from '@/lib/pcoOAuthState';
-import { parseTokenResponse } from '@/lib/pco';
+import { parseTokenResponse, PCO_USER_AGENT } from '@/lib/pco';
 import { isAllowedRedirectUrl } from '@/lib/hosts';
 
 /**
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
     try {
       const tokenRes = await fetch('https://api.planningcenteronline.com/oauth/token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': PCO_USER_AGENT },
         body: JSON.stringify({
           grant_type: 'authorization_code',
           code,

@@ -130,7 +130,8 @@ CREATE TABLE IF NOT EXISTS members (
   is_active BOOLEAN DEFAULT true,
   pco_household_id TEXT,           -- synced from PCO households
   household_name TEXT,             -- synced from PCO households
-  attendance_note TEXT             -- app-owned; the PCO sync never touches it
+  attendance_note TEXT,            -- app-owned; the PCO sync never touches it
+  nickname TEXT                    -- synced from PCO; editable on My profile
 );
 
 -- Group leadership references, added now that members exists.
@@ -287,6 +288,24 @@ CREATE TABLE IF NOT EXISTS sync_log (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Profile edits (My profile, and later admins/pastors on a member's page):
+-- who changed which field, old and new value, and whether it was written to
+-- Planning Center, whose own history shows the connecting admin instead.
+-- Append-only for the app role (migration 005 grants SELECT, INSERT only).
+CREATE TABLE IF NOT EXISTS member_changes (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  church_id     UUID NOT NULL REFERENCES churches(id),
+  member_id     UUID NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  changed_by    UUID REFERENCES users(id) ON DELETE SET NULL,
+  field         TEXT NOT NULL,
+  old_value     TEXT,
+  new_value     TEXT,
+  pushed_to_pco BOOLEAN NOT NULL DEFAULT false,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_member_changes_church_created ON member_changes (church_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_member_changes_member ON member_changes (member_id);
+
 -- Leadership calendar (pushed to the church's Google Calendar when
 -- churches.google_calendar_id is set). Dates/times are in the church's
 -- timezone; end_date is INCLUSIVE.
@@ -425,7 +444,7 @@ BEGIN
     'groups', 'members', 'attendance', 'attendance_sessions', 'calendar_events',
     'prayer_requests', 'pastoral_meetings', 'pastoral_notes', 'member_flags',
     'directory_visibility', 'sync_log', 'pco_tokens', 'discipleship_progress',
-    'incubator_progress', 'incubator_access'
+    'incubator_progress', 'incubator_access', 'member_changes'
   ] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
