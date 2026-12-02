@@ -63,6 +63,12 @@ export async function systemGetChurch(id: string): Promise<ChurchSettings | null
   return (rows[0] as ChurchSettings) ?? null;
 }
 
+/** A church's id by its slug (the subdomain), or null. */
+export async function systemFindChurchIdBySlug(slug: string): Promise<string | null> {
+  const rows = await systemSql('SELECT id FROM churches WHERE slug = $1', [slug]);
+  return rows[0] ? String(rows[0].id) : null;
+}
+
 /**
  * Email/password registration: a new account with a PENDING membership in
  * the church the visitor is signing up to, in one statement (both or
@@ -86,12 +92,14 @@ export async function systemCreatePendingAccount(
 
 /**
  * Google sign-in: the account for this (Google-verified) email, created if
- * new, and an ACTIVE membership in the church being signed in to if the
- * account has none there yet. An existing membership is left as it is (a
- * pending one stays pending).
+ * new, and a PENDING membership in the church being signed in to if the
+ * account has none there yet (googleSignIn() then activates it only if it
+ * can link the account to that church's member with the same email). An
+ * existing membership is left as it is. With no church (signing in on
+ * goodservant.app itself) only the account is found or created.
  */
 export async function systemGoogleAccount(
-  email: string, name: string, churchId: string
+  email: string, name: string, churchId: string | null
 ): Promise<{ userId: string; userCreated: boolean; membershipCreated: boolean }> {
   const users = await systemSql(
     `WITH existing AS (SELECT id FROM users WHERE email = $1),
@@ -107,9 +115,10 @@ export async function systemGoogleAccount(
   );
   // Lost a race with a simultaneous first sign-in: the other one created it.
   const user = users[0] ?? (await systemSql('SELECT id, false AS created FROM users WHERE email = $1', [email]))[0];
+  if (!churchId) return { userId: String(user.id), userCreated: user.created === true, membershipCreated: false };
   const joined = await systemSql(
     `INSERT INTO church_memberships (user_id, church_id, role, status)
-     VALUES ($1, $2, 'member', 'active')
+     VALUES ($1, $2, 'member', 'pending')
      ON CONFLICT (user_id, church_id) DO NOTHING
      RETURNING id`,
     [user.id, churchId]

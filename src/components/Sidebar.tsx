@@ -8,6 +8,7 @@ import { Settings, UserCircle, LogOut, Menu, X, ChevronUp } from 'lucide-react';
 import { useLang } from '@/context/LangContext';
 import { useChurch } from '@/context/ChurchContext';
 import { ChurchSwitcher } from '@/components/ChurchSwitcher';
+import { BrandMark } from '@/components/BrandMark';
 import { navSections, type NavRole as Role } from '@/lib/navigation';
 
 export function Sidebar() {
@@ -42,6 +43,13 @@ export function Sidebar() {
 
   const isActive = (path: string) => pathname === path || pathname.startsWith(path + '/');
   const sections = navSections(t, role, canOpenIncubator);
+  const { church } = useChurch();
+  const title = church?.name ?? t('app.title');
+  // The church's logo, or the Good Servant mark. Decorative: the name follows.
+  const logo = church?.logoUrl
+    // eslint-disable-next-line @next/next/no-img-element -- a Vercel Blob URL; next/image would need its host configured per store
+    ? <img src={church.logoUrl} alt="" />
+    : <BrandMark size={36} />;
 
   return (
     <>
@@ -57,7 +65,11 @@ export function Sidebar() {
         >
           <Menu size={24} />
         </button>
-        <span className="mobile-header-title">{t('app.title')}</span>
+        {church?.logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- see the sidebar logo below
+          <img className="mobile-header-logo" src={church.logoUrl} alt="" />
+        )}
+        <span className="mobile-header-title">{title}</span>
       </div>
 
       {mobileOpen && <div className="sidebar-overlay" onClick={() => setMobileOpen(false)} />}
@@ -68,8 +80,13 @@ export function Sidebar() {
         </button>
 
         <div className="sidebar-header">
-          <h1>{t('app.title')}</h1>
-          <span>{t('app.subtitle')}</span>
+          <div className="sidebar-brand">
+            {logo}
+            <div className="sidebar-brand-text">
+              <h1>{title}</h1>
+              {church && <span>{t('app.title')}</span>}
+            </div>
+          </div>
         </div>
 
         {/* Scrolls on its own, so the account menu below is always in view. */}

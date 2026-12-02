@@ -20,11 +20,15 @@ export interface PublicChurch {
   givingUrl: string | null;
   /** Events are pushed to a Google Calendar (churches.google_calendar_id is set). */
   hasGoogleCalendar: boolean;
+  /** Uploaded logo (Vercel Blob), or null for the Good Servant logo. */
+  logoUrl: string | null;
 }
 
 export interface ChurchOption {
   id: string;
   name: string;
+  /** The church's own address (its subdomain), or null where there are none (previews). */
+  href: string | null;
 }
 
 interface ChurchContextType {

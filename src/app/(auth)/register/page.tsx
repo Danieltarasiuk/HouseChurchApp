@@ -180,7 +180,7 @@ export default function RegisterPage() {
               width: '100%',
               padding: '10px 20px',
               background: 'var(--accent)',
-              color: 'white',
+              color: 'var(--on-accent)',
               border: 'none',
               borderRadius: 'var(--radius-sm)',
               fontSize: '14px',
@@ -208,7 +208,7 @@ export default function RegisterPage() {
 
         <button
           type="button"
-          onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+          onClick={() => signIn('google', { callbackUrl: `${window.location.origin}/dashboard` })}
           disabled={loading}
           style={{
             width: '100%',
@@ -247,7 +247,7 @@ export default function RegisterPage() {
           <Link
             href="/login"
             style={{
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               textDecoration: 'none',
               fontWeight: '600',
             }}

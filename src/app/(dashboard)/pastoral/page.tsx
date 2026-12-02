@@ -614,7 +614,7 @@ export default function PastoralPage() {
                   </div>
 
                   {prayerSaved && (
-                    <p style={{ color: 'var(--accent)', fontSize: '13px', marginBottom: '8px' }}>{t('pastoral.saved')}</p>
+                    <p style={{ color: 'var(--accent-text)', fontSize: '13px', marginBottom: '8px' }}>{t('pastoral.saved')}</p>
                   )}
 
                   {showPrayerForm && (

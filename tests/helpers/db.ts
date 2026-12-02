@@ -63,6 +63,7 @@ export function setupTestDb(hooks: {
   hooks.beforeEach(async () => {
     frames.length = 0;
     cookieJar.clear();
+    requestHeaders.clear();
     driverHooks.beforeOpen = null;
     await current.db!.pg.exec('BEGIN');
   });
@@ -158,11 +159,13 @@ export const testDriver = {
  *   vi.mock('next/headers', async () => (await import('./helpers/db')).headersMock);
  */
 export const cookieJar = new Map<string, string>();
+/** The request's headers as next/headers would see them (e.g. host). Cleared before every test. */
+export const requestHeaders = new Map<string, string>();
 export const headersMock = {
   cookies: async () => ({
     get: (name: string) => (cookieJar.has(name) ? { name, value: cookieJar.get(name)! } : undefined),
     set: (name: string, value: string) => { cookieJar.set(name, value); },
     delete: (opts: string | { name: string }) => { cookieJar.delete(typeof opts === 'string' ? opts : opts.name); },
   }),
-  headers: async () => new Headers(),
+  headers: async () => new Headers([...requestHeaders]),
 };

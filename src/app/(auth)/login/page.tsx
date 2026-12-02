@@ -1,10 +1,38 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { signIn } from 'next-auth/react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useLang } from '@/context/LangContext';
+import { useChurch } from '@/context/ChurchContext';
+import { classifyHost, safeRedirect } from '@/lib/hosts';
+
+/**
+ * Where to go after signing in: the callbackUrl if it is allowed (our own
+ * hosts only; the server's redirect callback checks it again), else the
+ * landing page on goodservant.app and the dashboard on a church's address.
+ */
+function afterSignIn(callbackUrl: string | null): string {
+  const here = window.location;
+  const onApex = classifyHost(here.host).kind === 'apex';
+  const fallback = onApex ? '/' : '/dashboard';
+  const dev = here.hostname === 'localhost' || here.hostname.endsWith('.localhost');
+  return safeRedirect(callbackUrl ?? fallback, here.origin, { dev });
+}
+
+/** Sign-up happens on the church's own address; on the apex, the one being returned to. */
+function registerHref(callbackUrl: string | null): string | null {
+  if (typeof window === 'undefined') return '/register';
+  if (classifyHost(window.location.host).kind !== 'apex') return '/register';
+  if (!callbackUrl) return null;
+  try {
+    const url = new URL(callbackUrl);
+    return classifyHost(url.host).kind === 'church' ? `${url.origin}/register` : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Map a NextAuth ?error= code to a translation key. */
 function authErrorKey(code: string | null): string | null {
@@ -23,13 +51,16 @@ export default function LoginPage() {
 }
 
 function LoginContent() {
-  const router = useRouter();
   const { t } = useLang();
+  const { church } = useChurch();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const callbackUrl = searchParams.get('callbackUrl');
+  const [signUpHref, setSignUpHref] = useState<string | null>('/register');
+  useEffect(() => setSignUpHref(registerHref(callbackUrl)), [callbackUrl]);
 
   // Errors from a redirect-based flow (Google) arrive as ?error=<code>
   const redirectErrorKey = authErrorKey(searchParams.get('error'));
@@ -41,17 +72,19 @@ function LoginContent() {
     setLoading(true);
 
     try {
+      const target = afterSignIn(callbackUrl);
       const result = await signIn('credentials', {
         email,
         password,
         redirect: false,
+        callbackUrl: target,
       });
 
       if (result?.error) {
         setError(t('auth.invalidCredentials'));
       } else {
-        router.push('/dashboard');
-        router.refresh();
+        // Possibly another host (the church's own address): a full navigation.
+        window.location.assign(result?.url ?? target);
       }
     } catch {
       setError(t('auth.loginFailed'));
@@ -82,7 +115,7 @@ function LoginContent() {
           marginBottom: '8px',
           color: 'var(--text-primary)',
         }}>
-          {t('app.title')}
+          {church?.name ?? t('app.title')}
         </h1>
         <p style={{
           fontSize: '14px',
@@ -145,7 +178,7 @@ function LoginContent() {
               width: '100%',
               padding: '10px 20px',
               background: 'var(--accent)',
-              color: 'white',
+              color: 'var(--on-accent)',
               border: 'none',
               borderRadius: 'var(--radius-sm)',
               fontSize: '14px',
@@ -173,7 +206,7 @@ function LoginContent() {
 
         <button
           type="button"
-          onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+          onClick={() => signIn('google', { callbackUrl: afterSignIn(callbackUrl) })}
           disabled={loading}
           style={{
             width: '100%',
@@ -203,23 +236,23 @@ function LoginContent() {
           {t('auth.googleSignIn')}
         </button>
 
-        <p style={{
+        {signUpHref && <p style={{
           textAlign: 'center',
           fontSize: '14px',
           color: 'var(--text-secondary)',
         }}>
           {t('auth.noAccount')}{' '}
           <Link
-            href="/register"
+            href={signUpHref}
             style={{
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               textDecoration: 'none',
               fontWeight: '600',
             }}
           >
             {t('auth.registerHere')}
           </Link>
-        </p>
+        </p>}
       </div>
     </div>
   );

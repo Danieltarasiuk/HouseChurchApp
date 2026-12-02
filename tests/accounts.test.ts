@@ -119,26 +119,32 @@ describe('a pending account', () => {
 });
 
 describe('page redirect (middleware)', () => {
+  // A church's own address, so the apex's landing-page rule does not apply.
   const authorized = async (status: string | null, path: string) => {
-    const { authConfig } = await import('@/lib/auth.config');
-    const request = { nextUrl: new URL(`http://localhost${path}`) } as unknown as NextRequest;
-    const auth = status ? { user: { status }, expires: '' } : null;
-    return authConfig.callbacks!.authorized!({ auth, request } as never);
+    const { routePage } = await import('@/lib/pageRouting');
+    return routePage({
+      url: `http://citychurch.localhost:3000${path}`,
+      user: status ? { status } : null,
+      centralSignIn: false,
+      dev: true,
+    });
   };
 
   it('sends a pending account from any app page to /pending', async () => {
     for (const path of ['/dashboard', '/members', '/prayer', '/settings', '/profile']) {
-      const res = (await authorized('pending', path)) as Response;
-      expect(res).toBeInstanceOf(Response);
-      expect(new URL(res.headers.get('location')!).pathname).toBe('/pending');
+      const res = await authorized('pending', path);
+      expect(res.type).toBe('redirect');
+      expect(new URL((res as { url: string }).url).pathname).toBe('/pending');
     }
   });
   it('lets a pending account see /pending, and active accounts everything', async () => {
-    expect(await authorized('pending', '/pending')).toBe(true);
-    expect(await authorized('active', '/members')).toBe(true);
+    expect(await authorized('pending', '/pending')).toEqual({ type: 'next' });
+    expect(await authorized('active', '/members')).toEqual({ type: 'next' });
   });
   it('still requires sign-in for /pending', async () => {
-    expect(await authorized(null, '/pending')).toBe(false);
+    const res = await authorized(null, '/pending');
+    expect(res.type).toBe('redirect');
+    expect(new URL((res as { url: string }).url).pathname).toBe('/login');
   });
 });
 
@@ -213,7 +219,7 @@ describe('approve and link', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Google sign-in still links (Google verifies the email)
+// Google sign-in links a same-email member, else waits for approval
 // ---------------------------------------------------------------------------
 
 describe('Google sign-in', () => {
@@ -225,10 +231,11 @@ describe('Google sign-in', () => {
     expect((await sql('SELECT user_id FROM members WHERE id = $1', [M.A2]))[0].user_id).toBe(account.id);
   });
 
-  it('creates a member when none has the email', async () => {
+  it('with no member of that email, waits for approval like an email sign-up (no member created)', async () => {
     const { googleSignIn } = await import('@/lib/memberLink');
     const account = await googleSignIn('fresh@example.test', 'Fresh Face');
-    expect(await sql('SELECT first_name FROM members WHERE user_id = $1', [account.id])).toEqual([{ first_name: 'Fresh' }]);
+    expect((await userByEmail('fresh@example.test')).status).toBe('pending');
+    expect(await sql('SELECT first_name FROM members WHERE user_id = $1', [account.id])).toEqual([]);
   });
 
   it('an existing pending account stays pending and is not linked', async () => {

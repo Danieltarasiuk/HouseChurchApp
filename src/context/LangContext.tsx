@@ -17,7 +17,10 @@ const LangContext = createContext<LangContextType | undefined>(undefined);
 
 /** Persist the choice where the server can read it (cookie) and, as before, in localStorage. */
 function persistLanguage(lang: Language) {
-  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+  // On goodservant.app the choice covers every church's subdomain too.
+  const host = window.location.hostname;
+  const domain = host === 'goodservant.app' || host.endsWith('.goodservant.app') ? '; domain=.goodservant.app' : '';
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax${domain}`;
   try { localStorage.setItem(LANG_COOKIE, lang); } catch { /* storage unavailable */ }
   document.documentElement.lang = lang;
 }

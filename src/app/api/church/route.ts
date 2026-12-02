@@ -14,7 +14,8 @@ import { churchCenterOrigin } from '@/lib/giving';
  *          group_label_singular_es, group_label_plural_es,
  *          checkins_event_name, church_center_url } -> { church }   admins
  *
- * Logo and colours are PR 1.2. churches has no row-level security, so the
+ * The logo and colors have their own routes (church/logo, church/branding);
+ * GET returns them too. churches has no row-level security, so the
  * statements name the current church explicitly.
  */
 
@@ -25,7 +26,7 @@ const EDITABLE_COLUMNS = `id, slug, name, timezone, default_language,
 async function handleGET() {
   const { error } = await requireViewer({ roles: ['admin'] });
   if (error) return error;
-  const [church] = await sql(`SELECT ${EDITABLE_COLUMNS} FROM churches WHERE id = $1`, [currentChurchId()]);
+  const [church] = await sql(`SELECT ${EDITABLE_COLUMNS}, logo_url, primary_color, accent_color FROM churches WHERE id = $1`, [currentChurchId()]);
   return NextResponse.json({ church });
 }
 
