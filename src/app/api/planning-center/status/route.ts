@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { requireViewer } from '@/lib/authz';
-import { getPcoSyncUserId, getValidPcoToken, verifyPcoToken } from '@/lib/pco';
+import { getPcoConnection, getValidPcoToken, verifyPcoToken } from '@/lib/pco';
 import { inChurch } from '@/lib/churchRoute';
 
 /**
@@ -14,7 +14,11 @@ async function handleGET() {
   if (error) return error;
 
   try {
-    const userId = await getPcoSyncUserId();
+    const connection = await getPcoConnection();
+    // Only someone who is no longer an admin here has connected: no sync or
+    // writes until an admin reconnects.
+    if (connection.state === 'needs_reconnect') return NextResponse.json({ connected: false, reason: 'needs_reconnect' });
+    const userId = connection.userId;
     if (!userId) return NextResponse.json({ connected: false });
 
     const owner = await sql('SELECT name, email FROM users WHERE id = $1', [userId]);

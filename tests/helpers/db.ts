@@ -27,6 +27,8 @@ export const APP_ROLE_SQL = `
   GRANT USAGE ON SCHEMA public TO kinly_app;
   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO kinly_app;
   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kinly_app;
+  -- Append-only, as migration 005 grants it.
+  REVOKE UPDATE, DELETE ON member_changes FROM kinly_app;
 `;
 
 export interface TestDb {

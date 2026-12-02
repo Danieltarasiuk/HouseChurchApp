@@ -8,7 +8,7 @@ export interface FakeCampus { id: string; name: string; street?: string; city?: 
 export interface FakePerson {
   id: string; first: string; last: string; campus?: string | null;
   email?: string; phone?: string; street?: string; city?: string; state?: string; zip?: string;
-  birthdate?: string | null; gender?: 'M' | 'F' | null;
+  birthdate?: string | null; gender?: 'M' | 'F' | null; nickname?: string | null;
 }
 export interface FakeHousehold { id: string; name: string; people: string[] }
 
@@ -43,7 +43,7 @@ function campusResource(c: FakeCampus) {
 function personResources(p: FakePerson) {
   const data = {
     id: p.id, type: 'Person',
-    attributes: { first_name: p.first, last_name: p.last, name: `${p.first} ${p.last}`, status: 'active', gender: p.gender ?? null, birthdate: p.birthdate ?? null },
+    attributes: { first_name: p.first, last_name: p.last, name: `${p.first} ${p.last}`, status: 'active', gender: p.gender ?? null, birthdate: p.birthdate ?? null, nickname: p.nickname ?? null },
     relationships: { primary_campus: { data: p.campus ? { id: p.campus, type: 'Campus' } : null } },
   };
   const rel = { person: { data: { id: p.id, type: 'Person' } } };

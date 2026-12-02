@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireViewer } from '@/lib/authz';
-import { getPcoSyncUserId, getValidPcoToken, runPcoSync, logSync, encodeSyncDetail, encodeFailureDetail, PCO_ERROR_MESSAGES } from '@/lib/pco';
+import { getPcoConnection, getValidPcoToken, runPcoSync, logSync, encodeSyncDetail, encodeFailureDetail, PCO_ERROR_MESSAGES } from '@/lib/pco';
 import { inChurch } from '@/lib/churchRoute';
 
 // Geocoding is rate limited to 1 req/sec, so cap the whole request well
@@ -20,8 +20,9 @@ async function handlePOST() {
   try {
     // The same connection the weekly sync uses (and Settings shows), so any
     // admin can run it, not only the one who connected Planning Center.
-    const tokenUserId = await getPcoSyncUserId();
-    const tokenResult = tokenUserId ? await getValidPcoToken(tokenUserId) : { error: 'not_connected' as const };
+    const connection = await getPcoConnection();
+    const tokenResult = connection.userId ? await getValidPcoToken(connection.userId)
+      : { error: connection.state === 'needs_reconnect' ? 'needs_reconnect' as const : 'not_connected' as const };
     if (tokenResult.error) {
       const message = PCO_ERROR_MESSAGES[tokenResult.error];
       await logSync('manual', false, encodeFailureDetail({ step: 'connection', code: tokenResult.error }), null);

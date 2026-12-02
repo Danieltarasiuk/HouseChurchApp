@@ -63,7 +63,19 @@ export function PendingAccounts({
   const label = (m: LinkableMember) =>
     [`${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() || '—', m.email, m.group_name].filter(Boolean).join(' · ');
 
-  const approve = async (u: PendingUser) => {
+  /**
+   * Creating a member with Planning Center connected may need a choice:
+   * a PCO person with the same email (link or create anyway), or PCO
+   * refusing (try again, or approve as app-only).
+   */
+  const [pcoAsk, setPcoAsk] = useState<{
+    userId: string;
+    kind: 'match' | 'failed' | 'reconnect' | 'exists';
+    matches?: { id: string; name: string }[];
+    detail?: string;
+  } | null>(null);
+
+  const approve = async (u: PendingUser, extra: { pco?: 'create' | 'skip'; pcoPersonId?: string } = {}) => {
     const picked = choice[u.id] ?? u.suggested_member_id ?? '';
     if (!picked) return;
     setBusy(u.id);
@@ -72,9 +84,19 @@ export function PendingAccounts({
       const res = await fetch('/api/settings/users/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(picked === CREATE_NEW ? { userId: u.id, create: true } : { userId: u.id, memberId: picked }),
+        body: JSON.stringify(picked === CREATE_NEW ? { userId: u.id, create: true, ...extra } : { userId: u.id, memberId: picked }),
       });
-      if (!res.ok) throw new Error();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.reason === 'pco_match') return setPcoAsk({ userId: u.id, kind: 'match', matches: data.matches });
+        if (data.reason === 'pco_failed' || data.reason === 'pco_unavailable') {
+          return setPcoAsk({ userId: u.id, kind: 'failed', detail: data.detail });
+        }
+        if (data.reason === 'pco_needs_reconnect') return setPcoAsk({ userId: u.id, kind: 'reconnect' });
+        if (data.reason === 'pco_member_exists') return setPcoAsk({ userId: u.id, kind: 'exists' });
+        throw new Error();
+      }
+      setPcoAsk(null);
       setMessage({ kind: 'ok', text: t('settings.pendingApproved') });
       onApproved();
     } catch {
@@ -82,6 +104,46 @@ export function PendingAccounts({
     } finally {
       setBusy(null);
     }
+  };
+
+  const pcoChoices = (u: PendingUser) => {
+    if (!pcoAsk || pcoAsk.userId !== u.id) return null;
+    const off = busy === u.id;
+    return (
+      <div className="pco-choice" role="group" aria-label={t('settings.pcoChoiceTitle')}>
+        {pcoAsk.kind === 'match' && (
+          <>
+            <span>{t('settings.pcoChoiceMatch').replace('{email}', u.email)}</span>
+            <div className="pco-choice-buttons">
+              {(pcoAsk.matches ?? []).map((m) => (
+                <button key={m.id} type="button" className="btn btn-primary" disabled={off} onClick={() => approve(u, { pcoPersonId: m.id })}>
+                  {t('settings.pcoChoiceLink').replace('{name}', m.name || m.id)}
+                </button>
+              ))}
+              <button type="button" className="btn" disabled={off} onClick={() => approve(u, { pco: 'create' })}>{t('settings.pcoChoiceCreate')}</button>
+              <button type="button" className="btn btn-ghost" disabled={off} onClick={() => setPcoAsk(null)}>{t('settings.pendingDeclineCancel')}</button>
+            </div>
+          </>
+        )}
+        {(pcoAsk.kind === 'failed' || pcoAsk.kind === 'reconnect') && (
+          <>
+            <span role="alert">
+              {pcoAsk.kind === 'failed'
+                ? t('settings.pcoChoiceFailed') + (pcoAsk.detail ? ` (${pcoAsk.detail})` : '')
+                : t('settings.pcoChoiceReconnect')}
+            </span>
+            <div className="pco-choice-buttons">
+              {pcoAsk.kind === 'failed' && (
+                <button type="button" className="btn btn-primary" disabled={off} onClick={() => approve(u)}>{t('settings.pcoChoiceRetry')}</button>
+              )}
+              <button type="button" className="btn" disabled={off} onClick={() => approve(u, { pco: 'skip' })}>{t('settings.pcoChoiceAppOnly')}</button>
+              <button type="button" className="btn btn-ghost" disabled={off} onClick={() => setPcoAsk(null)}>{t('settings.pendingDeclineCancel')}</button>
+            </div>
+          </>
+        )}
+        {pcoAsk.kind === 'exists' && <span role="alert">{t('settings.pcoChoiceExists')}</span>}
+      </div>
+    );
   };
 
   return (
@@ -135,6 +197,7 @@ export function PendingAccounts({
                     </button>
                   )}
                 </div>
+                {pcoChoices(u)}
                 {confirming === u.id && (
                   <div className="decline-confirm" role="group" aria-label={t('settings.pendingDecline')}>
                     <span>{t('settings.pendingDeclineConfirm').replace('{name}', u.name)}</span>
