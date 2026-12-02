@@ -11,7 +11,7 @@ export interface PastoralTopic {
 export const PASTORAL_TOPICS: PastoralTopic[] = [
   {
     key: 'sunday_attendance',
-    label: { en: 'Sunday Service', es: 'Servicio Dominical' },
+    label: { en: 'Sunday Service', es: 'Servicio dominical' },
     description: {
       en: 'Are they consistently showing up to the main gathering?',
       es: '¿Están asistiendo consistentemente a la reunión principal?',
@@ -49,7 +49,7 @@ export const PASTORAL_TOPICS: PastoralTopic[] = [
   },
   {
     key: 'tithe_generosity',
-    label: { en: 'Tithe & Generosity', es: 'Diezmo y Generosidad' },
+    label: { en: 'Tithe & Generosity', es: 'Diezmo y generosidad' },
     description: {
       en: 'Is their posture toward money one of faith or fear?',
       es: '¿Su postura hacia el dinero es de fe o de temor?',
@@ -87,7 +87,7 @@ export const PASTORAL_TOPICS: PastoralTopic[] = [
   },
   {
     key: 'city_ministry',
-    label: { en: 'City Ministry & Serving', es: 'Ministerio en la Ciudad' },
+    label: { en: 'City Ministry & Serving', es: 'Ministerio en la ciudad' },
     description: {
       en: 'Are they using their gifts for the church and community?',
       es: '¿Están usando sus dones para la iglesia y la comunidad?',
@@ -106,7 +106,7 @@ export const PASTORAL_TOPICS: PastoralTopic[] = [
   },
   {
     key: 'personal_devotional',
-    label: { en: 'Personal Devotional', es: 'Devocional Personal' },
+    label: { en: 'Personal Devotional', es: 'Devocional personal' },
     description: {
       en: 'Is their private life with God alive?',
       es: '¿Su vida privada con Dios está viva?',
