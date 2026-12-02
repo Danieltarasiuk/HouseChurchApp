@@ -26,7 +26,7 @@ describe('group label', () => {
 
   it("another church sees its own word, and a church with none set sees 'Group'", () => {
     expect(translate('en', 'nav.groups', LIFE_GROUPS)).toBe('Life Groups');
-    expect(translate('es', 'att.selectGroup', LIFE_GROUPS)).toBe('Selecciona una grupo de vida');
+    expect(translate('es', 'att.selectGroup', LIFE_GROUPS)).toBe('Seleccione una grupo de vida');
     expect(translate('en', 'nav.groups')).toBe('Groups');
     expect(translate('es', 'nav.groups', DEFAULT_GROUP_LABELS)).toBe('Grupos');
   });

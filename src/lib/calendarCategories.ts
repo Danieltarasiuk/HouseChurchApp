@@ -34,12 +34,12 @@ export interface CalendarCategoryInfo {
 }
 
 export const CALENDAR_CATEGORIES: Record<CalendarCategory, CalendarCategoryInfo> = {
-  worship_night:      { en: 'Worship Night',          es: 'Noche de Adoración',              color: '#7c3aed', googleColorId: '3',  informational: false },
+  worship_night:      { en: 'Worship Night',          es: 'Noche de adoración',              color: '#7c3aed', googleColorId: '3',  informational: false },
   group:              { en: '{Group}',              es: '{Group}',                         color: '#2563eb', googleColorId: '9',  informational: false },
   men_women_marriage: { en: 'Men / Women / Marriage', es: 'Hombres / Mujeres / Matrimonios', color: '#db2777', googleColorId: '4',  informational: false },
   brunch:             { en: 'Brunch',                 es: 'Brunch',                          color: '#ca8a04', googleColorId: '5',  informational: false },
-  english_gathering:  { en: 'English Gathering',      es: 'Reunión en Inglés',               color: '#0d9488', googleColorId: '7',  informational: false },
-  special_event:      { en: 'Special Event',          es: 'Evento Especial',                 color: '#ea580c', googleColorId: '6',  informational: false },
+  english_gathering:  { en: 'English Gathering',      es: 'Reunión en inglés',               color: '#0d9488', googleColorId: '7',  informational: false },
+  special_event:      { en: 'Special Event',          es: 'Evento especial',                 color: '#ea580c', googleColorId: '6',  informational: false },
   advent:             { en: 'Advent',                 es: 'Adviento',                        color: '#a78bfa', googleColorId: '1',  informational: false },
   holiday:            { en: 'Holiday',                es: 'Feriado',                         color: '#dc2626', googleColorId: '11', informational: true },
   school:             { en: 'School (M-DCPS)',        es: 'Escuela (M-DCPS)',                color: '#16a34a', googleColorId: '10', informational: true },
