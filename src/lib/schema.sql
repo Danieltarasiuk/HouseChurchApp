@@ -57,9 +57,10 @@ CREATE TABLE IF NOT EXISTS users (
   is_platform_admin BOOLEAN NOT NULL DEFAULT false
 );
 
--- A user's role in one church. 'pending': an email/password sign-up waiting
--- for an admin of that church to approve it and link it to a member (nothing
--- proves they own the email). Pending accounts are always plain members.
+-- A user's role in one church. 'pending': a request to join waiting for an
+-- admin of that church to approve it and link it to a member. 'declined': an
+-- admin declined it (the person can ask again). Only active memberships see
+-- church data; pending and declined ones are always plain members.
 CREATE TABLE IF NOT EXISTS church_memberships (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -67,8 +68,10 @@ CREATE TABLE IF NOT EXISTS church_memberships (
   role        VARCHAR(50) NOT NULL DEFAULT 'member'
                 CHECK (role IN ('admin', 'group_leader', 'member')),
   status      TEXT NOT NULL DEFAULT 'active'
-                CHECK (status IN ('active', 'pending')),
+                CONSTRAINT church_memberships_status_check CHECK (status IN ('active', 'pending', 'declined')),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  declined_at TIMESTAMPTZ,
+  declined_by UUID REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT church_memberships_pending_is_member_check CHECK (status = 'active' OR role = 'member'),
   CONSTRAINT church_memberships_user_id_church_id_key UNIQUE (user_id, church_id)
 );

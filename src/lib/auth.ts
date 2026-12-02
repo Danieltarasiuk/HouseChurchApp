@@ -17,7 +17,7 @@ import { pickChurch, requestedChurch } from '@/lib/currentChurch';
 const MEMBERSHIPS_TTL_MS = 5 * 60 * 1000;
 
 /** Compact membership in the token: church, role, status. */
-type TokenMembership = { c: string; r: 'admin' | 'group_leader' | 'member'; s: 'active' | 'pending' };
+type TokenMembership = { c: string; r: 'admin' | 'group_leader' | 'member'; s: 'active' | 'pending' | 'declined' };
 
 async function loadAccess(userId: string) {
   const access = await systemUserAccess(userId);

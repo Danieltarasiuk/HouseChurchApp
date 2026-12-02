@@ -10,6 +10,8 @@ export interface PendingUser {
   email: string;
   created_at: string;
   suggested_member_id: string | null;
+  /** How the account was made: Google, or email and password. */
+  signup_method: 'google' | 'email';
 }
 
 export interface LinkableMember {
@@ -23,9 +25,11 @@ export interface LinkableMember {
 const CREATE_NEW = '__create__';
 
 /**
- * Settings → accounts waiting for approval. An email/password sign-up stays
- * pending (sees nothing) until an admin links it to the right member, or
- * creates one. The same-email member is preselected as a suggestion only.
+ * Settings → accounts waiting for approval: requests to join this church,
+ * from an email/password sign-up or a Google sign-in that matched no member.
+ * They see nothing until an admin links them to the right member (or creates
+ * one), or declines the request. The same-email member is preselected as a
+ * suggestion only.
  */
 export function PendingAccounts({
   users, members, onApproved,
@@ -34,6 +38,27 @@ export function PendingAccounts({
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const decline = async (u: PendingUser) => {
+    setBusy(u.id);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/settings/users/decline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: u.id }),
+      });
+      if (!res.ok) throw new Error();
+      setMessage({ kind: 'ok', text: t('settings.pendingDeclined').replace('{name}', u.name) });
+      setConfirming(null);
+      onApproved();
+    } catch {
+      setMessage({ kind: 'error', text: t('settings.pendingDeclineError') });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const label = (m: LinkableMember) =>
     [`${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() || '—', m.email, m.group_name].filter(Boolean).join(' · ');
@@ -81,6 +106,8 @@ export function PendingAccounts({
                 <div style={{ fontWeight: 600 }}>{u.name}</div>
                 <div style={{ fontSize: '13px', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{u.email}</div>
                 <div style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginBottom: '8px' }}>
+                  <span className="signup-method">{t(u.signup_method === 'google' ? 'settings.pendingViaGoogle' : 'settings.pendingViaPassword')}</span>
+                  {' · '}
                   {t('settings.pendingSignedUp').replace('{date}', formatDateTime(u.created_at, language))}
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -102,7 +129,25 @@ export function PendingAccounts({
                   <button type="button" className="btn btn-primary" disabled={!value || busy === u.id} onClick={() => approve(u)}>
                     {t('settings.pendingApprove')}
                   </button>
+                  {confirming !== u.id && (
+                    <button type="button" className="btn" disabled={busy === u.id} onClick={() => setConfirming(u.id)}>
+                      {t('settings.pendingDecline')}
+                    </button>
+                  )}
                 </div>
+                {confirming === u.id && (
+                  <div className="decline-confirm" role="group" aria-label={t('settings.pendingDecline')}>
+                    <span>{t('settings.pendingDeclineConfirm').replace('{name}', u.name)}</span>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button type="button" className="btn btn-danger" disabled={busy === u.id} onClick={() => decline(u)}>
+                        {t('settings.pendingDeclineYes')}
+                      </button>
+                      <button type="button" className="btn" disabled={busy === u.id} onClick={() => setConfirming(null)}>
+                        {t('settings.pendingDeclineCancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

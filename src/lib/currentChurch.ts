@@ -46,7 +46,8 @@ export interface ResolvedChurch {
  *   1. the requested church, if they belong to it or are a platform admin
  *      (strict: the host fixed it, so this church or none)
  *   2. their first active membership
- *   3. their first membership at all (pending: they see the waiting screen)
+ *   3. their first pending membership (they see the waiting screen), then
+ *      any (declined: they see "not approved" and can ask again)
  *   4. a platform admin with no membership: the oldest church
  */
 export function pickChurch(input: {
@@ -69,6 +70,8 @@ export function pickChurch(input: {
   if (strict) return null;
   const active = memberships.find((m) => m.status === 'active');
   if (active) return as(active.churchId);
+  const waiting = memberships.find((m) => m.status === 'pending');
+  if (waiting) return as(waiting.churchId);
   if (memberships[0]) return as(memberships[0].churchId);
   if (isPlatformAdmin && churchIds[0]) return as(churchIds[0]);
   return null;

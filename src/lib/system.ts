@@ -14,7 +14,7 @@ export interface Membership {
   slug: string;
   name: string;
   role: 'admin' | 'group_leader' | 'member';
-  status: 'active' | 'pending';
+  status: 'active' | 'pending' | 'declined';
 }
 
 export interface ChurchSummary {
@@ -67,6 +67,21 @@ export async function systemGetChurch(id: string): Promise<ChurchSettings | null
 export async function systemFindChurchIdBySlug(slug: string): Promise<string | null> {
   const rows = await systemSql('SELECT id FROM churches WHERE slug = $1', [slug]);
   return rows[0] ? String(rows[0].id) : null;
+}
+
+/**
+ * Asking to join again after a decline: the declined membership in this
+ * church goes back to pending (the waiting list). Only a declined one; true
+ * when it changed.
+ */
+export async function systemAskAgain(userId: string, churchId: string): Promise<boolean> {
+  const rows = await systemSql(
+    `UPDATE church_memberships SET status = 'pending', declined_at = NULL, declined_by = NULL
+     WHERE user_id = $1 AND church_id = $2 AND status = 'declined'
+     RETURNING id`,
+    [userId, churchId]
+  );
+  return rows.length > 0;
 }
 
 /**

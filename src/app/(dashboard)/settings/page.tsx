@@ -30,6 +30,7 @@ interface User {
   status: 'active' | 'pending';
   created_at: string;
   suggested_member_id: string | null;
+  signup_method: 'google' | 'email';
   /** Active Pastor Incubator grant (admins have access regardless). */
   incubator_access: boolean;
 }
@@ -433,7 +434,7 @@ function SettingsContent() {
         />
       </div>
 
-      {/* Email sign-ups waiting for an admin to approve and link them */}
+      {/* Requests to join waiting for an admin to approve and link, or decline */}
       <PendingAccounts
         users={users.filter((u) => u.status === 'pending')}
         members={linkableMembers}
