@@ -36,20 +36,29 @@ export async function geocodeAddress(address: string): Promise<{ lat: number; ln
   return (await lookupAddress(address)).coords;
 }
 
+type Coords = { lat: number; lng: number };
+type Lookup = { coords: Coords | null; error: boolean };
+
+const NOMINATIM_GAP_MS = 1100;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
  * Like geocodeAddress, but tells "the geocoder failed" (non-2xx, network,
  * bad JSON — worth a sync warning) apart from "no match for this address".
  */
-async function lookupAddress(address: string): Promise<{ coords: { lat: number; lng: number } | null; error: boolean }> {
+async function lookupAddress(address: string): Promise<Lookup> {
   if (!address.trim()) return { coords: null, error: false };
+  return nominatim(`q=${encodeURIComponent(address)}`, address);
+}
 
+async function nominatim(query: string, label: string): Promise<Lookup> {
   try {
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1`;
+    const url = `https://nominatim.openstreetmap.org/search?${query}&format=json&limit=1`;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'GoodServant/1.0' },
     });
     if (!res.ok) {
-      console.error(`Nominatim ${res.status} for: ${address}`);
+      console.error(`Nominatim ${res.status} for: ${label}`);
       return { coords: null, error: true };
     }
 
@@ -57,12 +66,98 @@ async function lookupAddress(address: string): Promise<{ coords: { lat: number; 
     if (data[0]) {
       return { coords: { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) }, error: false };
     }
-    console.log(`No geocode result for: ${address}`);
+    console.log(`No geocode result for: ${label}`);
     return { coords: null, error: false };
   } catch (err) {
-    console.error(`Geocoding exception for ${address}:`, err);
+    console.error(`Geocoding exception for ${label}:`, err);
     return { coords: null, error: true };
   }
+}
+
+/**
+ * US Census Bureau geocoder (free, no API key). It knows many US street
+ * addresses that OpenStreetMap has no house numbers for.
+ */
+async function census(address: string): Promise<Lookup> {
+  try {
+    const url = `https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=${encodeURIComponent(address)}&benchmark=Public_AR_Current&format=json`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.error(`Census geocoder ${res.status} for: ${address}`);
+      return { coords: null, error: true };
+    }
+    const data = await res.json();
+    const match = data?.result?.addressMatches?.[0]?.coordinates;
+    if (match && typeof match.x === 'number' && typeof match.y === 'number') {
+      return { coords: { lat: match.y, lng: match.x }, error: false };
+    }
+    return { coords: null, error: false };
+  } catch (err) {
+    console.error(`Census geocoder exception for ${address}:`, err);
+    return { coords: null, error: true };
+  }
+}
+
+const US_STATES = /^(a[klrsz]|c[aot]|d[ce]|fl|ga|hi|i[adln]|k[sy]|la|m[adeinost]|n[cdehjmvy]|o[hkr]|pa|ri|s[cd]|t[nx]|ut|v[at]|w[aivy]|florida)$/i;
+
+/**
+ * Geocode a member or group address, falling back step by step when the
+ * full address is not found, so that everyone with an address gets a pin:
+ *   1. the full address (Nominatim)
+ *   2. the full address (US Census geocoder, US addresses only)
+ *   3. the street without its house number, in the same city (Nominatim)
+ *   4. the ZIP code (Nominatim)
+ * Later steps are less precise: a pin on the right street, or in the right
+ * ZIP code. Nominatim calls are spaced to respect its 1 request/second limit.
+ * `error` is true only when nothing matched and some lookup failed outright.
+ */
+export async function geocodeParts(street: string, city: string, state: string, zip: string): Promise<Lookup> {
+  const cleanStreet = stripUnit(street);
+  const full = buildAddress(cleanStreet, city, state, zip);
+  if (!full) return { coords: null, error: false };
+
+  let error = false;
+  let nominatimCalls = 0;
+  const viaNominatim = async (query: string, label: string): Promise<Lookup> => {
+    if (nominatimCalls++ > 0) await sleep(NOMINATIM_GAP_MS);
+    return nominatim(query, label);
+  };
+
+  // 1. Full address.
+  const first = await viaNominatim(`q=${encodeURIComponent(full)}`, full);
+  if (first.coords) return first;
+  // Nominatim itself is failing: further Nominatim calls would fail too.
+  if (first.error) error = true;
+
+  const zip5 = (zip.match(/\d{5}/) || [''])[0];
+  const isUS = US_STATES.test(state.trim()) || (!state.trim() && !!zip5);
+
+  // 2. Census geocoder, for US addresses with a street.
+  if (isUS && cleanStreet) {
+    const c = await census(full);
+    if (c.coords) return c;
+    if (c.error) error = true;
+  }
+  if (first.error) return { coords: null, error };
+
+  // 3. The street without its house number, in the same city.
+  const streetOnly = cleanStreet.replace(/^\s*\d+[a-z]?\s+/i, '').trim();
+  if (streetOnly && streetOnly !== cleanStreet && city) {
+    const q = `street=${encodeURIComponent(streetOnly)}&city=${encodeURIComponent(city)}` +
+      (state ? `&state=${encodeURIComponent(state)}` : '') + (isUS ? '&countrycodes=us' : '');
+    const s = await viaNominatim(q, `${streetOnly}, ${city}`);
+    if (s.coords) return s;
+    if (s.error) error = true;
+  }
+
+  // 4. The ZIP code.
+  if (zip5) {
+    const z = await viaNominatim(`postalcode=${zip5}${isUS ? '&countrycodes=us' : ''}`, `ZIP ${zip5}`);
+    if (z.coords) return z;
+    if (z.error) error = true;
+  }
+
+  return { coords: null, error };
 }
 
 export interface GeocodeBatchResult {
@@ -112,7 +207,12 @@ export async function geocodeMembersWithoutCoords(opts: GeocodeBatchOptions = {}
 
     if (!address) continue;
 
-    const { coords, error } = await lookupAddress(address);
+    const { coords, error } = await geocodeParts(
+      row.address_street || '',
+      row.address_city || '',
+      row.address_state || '',
+      row.address_zip || '',
+    );
     if (error) errors++;
     if (coords) {
       await sql(
@@ -187,7 +287,12 @@ export async function geocodeGroupsWithoutCoords(opts: GeocodeBatchOptions = {})
 
     if (!address) continue;
 
-    const { coords, error } = await lookupAddress(address);
+    const { coords, error } = await geocodeParts(
+      row.address_street || '',
+      row.address_city || '',
+      row.address_state || '',
+      row.address_zip || '',
+    );
     if (error) errors++;
     if (coords) {
       await sql(
